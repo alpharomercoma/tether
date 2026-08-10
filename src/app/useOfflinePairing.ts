@@ -18,7 +18,8 @@ import type { Bytes } from '../bytes'
  * the whole thing takes two scans rather than four.
  */
 
-export type OfflineStep = 'idle' | 'show-offer' | 'scan-offer' | 'show-answer' | 'scan-answer'
+export type OfflineStep =
+  'idle' | 'show-offer' | 'scan-offer' | 'show-answer' | 'scan-answer'
 
 export interface OfflinePairing {
   step: OfflineStep

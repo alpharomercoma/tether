@@ -14,9 +14,9 @@ async function openPeer(browser: Browser): Promise<{ page: Page; key: string }> 
 }
 
 const connected = (page: Page) =>
-  expect.poll(() => page.evaluate(() => window.tether.state()), { timeout: 30_000 }).toBe(
-    'connected',
-  )
+  expect
+    .poll(() => page.evaluate(() => window.tether.state()), { timeout: 30_000 })
+    .toBe('connected')
 
 test('two devices connect by exchanging codes, with no relay', async ({ browser }) => {
   const mac = await openPeer(browser)

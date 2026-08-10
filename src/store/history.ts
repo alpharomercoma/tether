@@ -87,7 +87,9 @@ export function openHistory(name: string = HISTORY_DB_NAME): History {
       // Walk backwards from the newest and stop at `limit`, so opening the app costs
       // the same after a year of history as it does on day one.
       const newestFirst: Message[] = []
-      let cursor = await (await db())
+      let cursor = await (
+        await db()
+      )
         .transaction('messages')
         .store.index('sentAt')
         .openCursor(null, 'prev')
@@ -101,7 +103,9 @@ export function openHistory(name: string = HISTORY_DB_NAME): History {
     },
 
     async nextCounter(deviceId) {
-      const cursor = await (await db())
+      const cursor = await (
+        await db()
+      )
         .transaction('messages')
         .store.index('device')
         .openCursor(

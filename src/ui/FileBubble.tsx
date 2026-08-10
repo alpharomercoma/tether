@@ -58,7 +58,12 @@ export function FileBubble({ message, mine, progress }: FileBubbleProps) {
             strokeWidth="1.3"
             strokeLinejoin="round"
           />
-          <path d="M10 2v4h4" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
+          <path
+            d="M10 2v4h4"
+            stroke="currentColor"
+            strokeWidth="1.3"
+            strokeLinejoin="round"
+          />
         </svg>
 
         <div className="min-w-0 flex-1">
@@ -97,7 +102,9 @@ export function FileBubble({ message, mine, progress }: FileBubbleProps) {
         </button>
       )}
 
-      {problem && <p className="mt-2 text-[11px] leading-relaxed text-hull-400">{problem}</p>}
+      {problem && (
+        <p className="mt-2 text-[11px] leading-relaxed text-hull-400">{problem}</p>
+      )}
     </div>
   )
 }

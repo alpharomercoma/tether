@@ -7,8 +7,14 @@ async function pairTwoDevices() {
   const mac = await generateDeviceKeys()
   const phone = await generateDeviceKeys()
 
-  const macView = await derivePairing(mac.privateKey, await exportPublicKey(phone.publicKey))
-  const phoneView = await derivePairing(phone.privateKey, await exportPublicKey(mac.publicKey))
+  const macView = await derivePairing(
+    mac.privateKey,
+    await exportPublicKey(phone.publicKey),
+  )
+  const phoneView = await derivePairing(
+    phone.privateKey,
+    await exportPublicKey(mac.publicKey),
+  )
 
   return { mac, phone, macView, phoneView }
 }
@@ -57,8 +63,14 @@ describe('derivePairing', () => {
     const phone = await generateDeviceKeys()
     const attacker = await generateDeviceKeys()
 
-    const honest = await derivePairing(mac.privateKey, await exportPublicKey(phone.publicKey))
-    const attacked = await derivePairing(mac.privateKey, await exportPublicKey(attacker.publicKey))
+    const honest = await derivePairing(
+      mac.privateKey,
+      await exportPublicKey(phone.publicKey),
+    )
+    const attacked = await derivePairing(
+      mac.privateKey,
+      await exportPublicKey(attacker.publicKey),
+    )
 
     expect(attacked.safetyCode).not.toEqual(honest.safetyCode)
   })

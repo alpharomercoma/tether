@@ -20,7 +20,9 @@ export function ClipBubble({ message, mine }: ClipBubbleProps) {
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
     } catch {
-      setProblem('This browser will not let the page write to the clipboard. Select and copy instead.')
+      setProblem(
+        'This browser will not let the page write to the clipboard. Select and copy instead.',
+      )
     }
   }
 
@@ -42,7 +44,12 @@ export function ClipBubble({ message, mine }: ClipBubbleProps) {
             stroke="currentColor"
             strokeWidth="1.1"
           />
-          <path d="M4.5 1.5h3" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" />
+          <path
+            d="M4.5 1.5h3"
+            stroke="currentColor"
+            strokeWidth="1.1"
+            strokeLinecap="round"
+          />
         </svg>
         Clipboard
       </p>
@@ -59,7 +66,9 @@ export function ClipBubble({ message, mine }: ClipBubbleProps) {
         {copied ? 'Copied' : 'Copy'}
       </button>
 
-      {problem && <p className="mt-2 text-[11px] leading-relaxed text-hull-400">{problem}</p>}
+      {problem && (
+        <p className="mt-2 text-[11px] leading-relaxed text-hull-400">{problem}</p>
+      )}
     </div>
   )
 }

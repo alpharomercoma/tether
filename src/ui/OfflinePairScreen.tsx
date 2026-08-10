@@ -63,7 +63,11 @@ export function OfflinePairScreen({ pairing, onCancel }: OfflinePairScreenProps)
   if (pairing.code) {
     return (
       <Frame
-        title={pairing.step === 'show-answer' ? 'Now show them this' : 'Scan this on the other device'}
+        title={
+          pairing.step === 'show-answer'
+            ? 'Now show them this'
+            : 'Scan this on the other device'
+        }
         note={
           pairing.step === 'show-answer'
             ? 'Point the other device at this to finish.'
@@ -88,7 +92,11 @@ export function OfflinePairScreen({ pairing, onCancel }: OfflinePairScreenProps)
   }
 
   return (
-    <Frame title="Getting ready" note="Working out how this device can be reached." onCancel={onCancel}>
+    <Frame
+      title="Getting ready"
+      note="Working out how this device can be reached."
+      onCancel={onCancel}
+    >
       {pairing.error && (
         <p role="alert" className="text-center text-sm text-hull-100">
           {pairing.error}
@@ -110,21 +118,23 @@ function Frame({
   onCancel(): void
 }) {
   return (
-    <main className="mx-auto flex h-full w-full max-w-lg flex-col justify-center gap-8 px-6 py-10">
-      <header className="space-y-2 text-center">
-        <h1 className="display text-xl font-semibold text-hull-50">{title}</h1>
-        <p className="text-sm leading-relaxed text-hull-300">{note}</p>
-      </header>
+    <main className="h-full overflow-y-auto">
+      <div className="mx-auto flex min-h-full w-full max-w-lg flex-col justify-center gap-8 px-6 py-10">
+        <header className="space-y-2 text-center">
+          <h1 className="display text-xl font-semibold text-hull-50">{title}</h1>
+          <p className="text-sm leading-relaxed text-hull-300">{note}</p>
+        </header>
 
-      {children}
+        {children}
 
-      <button
-        type="button"
-        onClick={onCancel}
-        className="text-center text-xs text-hull-500 transition-colors hover:text-hull-300"
-      >
-        Cancel
-      </button>
+        <button
+          type="button"
+          onClick={onCancel}
+          className="text-center text-xs text-hull-500 transition-colors hover:text-hull-300"
+        >
+          Cancel
+        </button>
+      </div>
     </main>
   )
 }

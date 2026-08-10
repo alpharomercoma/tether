@@ -110,7 +110,10 @@ export function QrScanner({ onScan, onCancel, instruction }: QrScannerProps) {
       </div>
 
       {problem && (
-        <p role="alert" className="px-6 py-4 text-center text-sm leading-relaxed text-hull-300">
+        <p
+          role="alert"
+          className="px-6 py-4 text-center text-sm leading-relaxed text-hull-300"
+        >
           {problem}
         </p>
       )}
@@ -118,7 +121,10 @@ export function QrScanner({ onScan, onCancel, instruction }: QrScannerProps) {
   )
 }
 
-type Detect = (canvas: HTMLCanvasElement, context: CanvasRenderingContext2D) => Promise<string | null>
+type Detect = (
+  canvas: HTMLCanvasElement,
+  context: CanvasRenderingContext2D,
+) => Promise<string | null>
 
 interface BarcodeDetectorLike {
   detect(source: CanvasImageSource): Promise<{ rawValue: string }[]>

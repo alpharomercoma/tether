@@ -134,7 +134,9 @@ describe('sendFile and receiveFiles', () => {
 
     expect(arrived.map(f => f.name)).toEqual(['a.txt', 'b.txt'])
     expect(new TextDecoder().decode(await bytesOf(arrived[0]))).toBe('first file')
-    expect(new TextDecoder().decode(await bytesOf(arrived[1]))).toBe('second file, different length')
+    expect(new TextDecoder().decode(await bytesOf(arrived[1]))).toBe(
+      'second file, different length',
+    )
   })
 
   test('refuses to send when the link is down', async () => {

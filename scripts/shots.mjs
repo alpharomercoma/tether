@@ -46,10 +46,9 @@ await phoPage.screenshot({ path: `${OUT}/3-chat-empty.png` })
 console.log('captured empty chat')
 
 // Wait for the two to actually find each other through the relay.
-await phoPage.waitForFunction(
-  () => document.body.innerText.includes('ms · direct'),
-  { timeout: 45_000 },
-)
+await phoPage.waitForFunction(() => document.body.innerText.includes('ms · direct'), {
+  timeout: 45_000,
+})
 
 for (const [page, text] of [
   [macPage, 'sending you the build log now'],

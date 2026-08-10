@@ -14,8 +14,7 @@ import type { Link } from '../transport/link'
 import type { History, Marks, Message } from './history'
 
 type SyncEnvelope =
-  | { type: 'marks'; marks: Marks }
-  | { type: 'backfill'; messages: Message[] }
+  { type: 'marks'; marks: Marks } | { type: 'backfill'; messages: Message[] }
 
 export interface SyncOptions {
   link: Link
@@ -32,7 +31,8 @@ export function startSync({ link, history, onMessages }: SyncOptions): () => voi
       console.warn('tether: sync send failed', error)
     })
 
-  const announce = async () => send({ type: 'marks', marks: await history.highWaterMarks() })
+  const announce = async () =>
+    send({ type: 'marks', marks: await history.highWaterMarks() })
 
   const offMessage = link.on('sync', data => {
     void handle(parse(decode(data)))

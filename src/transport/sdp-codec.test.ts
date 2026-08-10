@@ -72,7 +72,10 @@ describe('packSession', () => {
   })
 
   test('handles plain IPv4 candidates as well as mDNS ones', () => {
-    const withIp = OFFER.replace('41033564-faeb-4840-99ac-6db8902eebeb.local', '192.168.1.42')
+    const withIp = OFFER.replace(
+      '41033564-faeb-4840-99ac-6db8902eebeb.local',
+      '192.168.1.42',
+    )
 
     const { sdp } = unpackSession(packSession(withIp, 'offer'))
 
@@ -82,7 +85,9 @@ describe('packSession', () => {
   test('survives several candidates', () => {
     const extra =
       'a=candidate:1 1 udp 2113937150 192.168.1.42 50821 typ host generation 0\n'
-    const { sdp } = unpackSession(packSession(OFFER.replace('a=ice-ufrag:', extra + 'a=ice-ufrag:'), 'offer'))
+    const { sdp } = unpackSession(
+      packSession(OFFER.replace('a=ice-ufrag:', extra + 'a=ice-ufrag:'), 'offer'),
+    )
 
     const candidates = sdp.split(/\r?\n/).filter(l => l.startsWith('a=candidate:'))
     expect(candidates).toHaveLength(2)
@@ -93,7 +98,9 @@ describe('packSession', () => {
   })
 
   test('refuses an SDP with no fingerprint rather than making one up', () => {
-    const broken = OFFER.split('\n').filter(l => !l.startsWith('a=fingerprint:')).join('\n')
+    const broken = OFFER.split('\n')
+      .filter(l => !l.startsWith('a=fingerprint:'))
+      .join('\n')
 
     expect(() => packSession(broken, 'offer')).toThrow(/fingerprint/i)
   })

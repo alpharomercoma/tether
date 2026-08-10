@@ -54,7 +54,11 @@ const MISSED_BEATS_BEFORE_DOWN = 2
  */
 const ACTIVITY_GRACE_MS = 5000
 
-const DEAD_CONNECTION_STATES: RTCPeerConnectionState[] = ['disconnected', 'failed', 'closed']
+const DEAD_CONNECTION_STATES: RTCPeerConnectionState[] = [
+  'disconnected',
+  'failed',
+  'closed',
+]
 
 type Action = MessageAction<Bytes>
 

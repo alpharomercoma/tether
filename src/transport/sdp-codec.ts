@@ -33,7 +33,10 @@ interface Candidate {
 export function packSession(sdp: string, role: SessionRole): string {
   const lines = sdp.split(/\r?\n/)
   const value = (prefix: string) =>
-    lines.find(line => line.startsWith(prefix))?.slice(prefix.length).trim()
+    lines
+      .find(line => line.startsWith(prefix))
+      ?.slice(prefix.length)
+      .trim()
 
   const ufrag = value('a=ice-ufrag:')
   const pwd = value('a=ice-pwd:')
@@ -70,7 +73,8 @@ export function packSession(sdp: string, role: SessionRole): string {
 export function unpackSession(code: string): { sdp: string; role: SessionRole } {
   const reader = new Reader(fromBase64Url(code.trim()))
 
-  if (reader.byte() !== VERSION) throw new Error('this pairing code uses a different version')
+  if (reader.byte() !== VERSION)
+    throw new Error('this pairing code uses a different version')
 
   const role: SessionRole = reader.byte() === 0 ? 'offer' : 'answer'
   const setup = SETUP_ROLES[reader.byte()] ?? 'actpass'
@@ -127,7 +131,8 @@ function parseCandidate(line: string): Candidate | null {
   return { priority: Number(priority) || 0, address, port: Number(port) }
 }
 
-const MDNS = /^([0-9a-f]{8})-([0-9a-f]{4})-([0-9a-f]{4})-([0-9a-f]{4})-([0-9a-f]{12})\.local$/i
+const MDNS =
+  /^([0-9a-f]{8})-([0-9a-f]{4})-([0-9a-f]{4})-([0-9a-f]{4})-([0-9a-f]{12})\.local$/i
 const IPV4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/
 
 class Writer {
@@ -264,7 +269,9 @@ function fromHexPairs(text: string): Bytes {
 
 /** Raw bytes back to the colon-separated uppercase hex an SDP expects. */
 function toHexPairs(bytes: Bytes): string {
-  return Array.from(bytes, byte => byte.toString(16).padStart(2, '0').toUpperCase()).join(':')
+  return Array.from(bytes, byte => byte.toString(16).padStart(2, '0').toUpperCase()).join(
+    ':',
+  )
 }
 
 function toBase64Url(bytes: Bytes): string {

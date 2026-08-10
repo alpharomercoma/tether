@@ -66,10 +66,10 @@ test('an intruder who knows the room but not the pairing is never admitted', asy
 
   // Same room, same relay password, wrong content key. The handshake runs before a
   // peer becomes active, so this one must never reach 'connected'.
-  await intruder.evaluate(
-    coords => window.tether.intrude(coords),
-    { roomId: room.roomId, relayPassword: room.relayPassword },
-  )
+  await intruder.evaluate(coords => window.tether.intrude(coords), {
+    roomId: room.roomId,
+    relayPassword: room.relayPassword,
+  })
 
   // Give it longer than the 10s handshake timeout to actually try and be turned away.
   // Polling for `not connected` would otherwise pass simply by looking too early.

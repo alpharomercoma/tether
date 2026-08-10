@@ -54,7 +54,13 @@ export async function fingerprint(publicKey: Bytes): Promise<string> {
 }
 
 async function sharedSecret(privateKey: CryptoKey, peerPublicKeyRaw: Bytes) {
-  const peerPublicKey = await crypto.subtle.importKey('raw', peerPublicKeyRaw, CURVE, true, [])
+  const peerPublicKey = await crypto.subtle.importKey(
+    'raw',
+    peerPublicKeyRaw,
+    CURVE,
+    true,
+    [],
+  )
   const bits = await crypto.subtle.deriveBits(
     { name: 'ECDH', public: peerPublicKey },
     privateKey,

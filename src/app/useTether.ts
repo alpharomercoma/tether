@@ -193,7 +193,11 @@ export function useTether(): TetherApi {
           await refreshMessages()
         })()
       })
-      stopSync = startSync({ link: live, history, onMessages: () => void refreshMessages() })
+      stopSync = startSync({
+        link: live,
+        history,
+        onMessages: () => void refreshMessages(),
+      })
 
       stopReceiving = receiveFiles(live, {
         createSink: file => createOpfsSink(file.name),

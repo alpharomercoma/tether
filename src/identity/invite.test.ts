@@ -17,7 +17,9 @@ describe('invite codec', () => {
   })
 
   test('survives names outside ASCII', async () => {
-    const decoded = decodeInvite(encodeInvite({ publicKey: await aPublicKey(), name: '📱 phone' }))
+    const decoded = decodeInvite(
+      encodeInvite({ publicKey: await aPublicKey(), name: '📱 phone' }),
+    )
 
     expect(decoded.name).toBe('📱 phone')
   })
@@ -50,7 +52,10 @@ describe('invite codec', () => {
   })
 
   test('rejects an invite whose key is the wrong length', async () => {
-    const truncated = encodeInvite({ publicKey: await aPublicKey(), name: 'x' }).slice(0, 20)
+    const truncated = encodeInvite({ publicKey: await aPublicKey(), name: 'x' }).slice(
+      0,
+      20,
+    )
 
     expect(() => decodeInvite(truncated)).toThrow()
   })

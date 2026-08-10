@@ -160,7 +160,8 @@ function createWire(connection: RTCPeerConnection) {
     channel.bufferedAmountLowThreshold = BUFFER_LOW_WATER
 
     channel.onopen = () => {
-      if ([...channels.values()].every(open => open.readyState === 'open')) setState('connected')
+      if ([...channels.values()].every(open => open.readyState === 'open'))
+        setState('connected')
     }
     channel.onclose = () => setState('disconnected')
     channel.onmessage = event => void deliver(name, event.data as ArrayBuffer)

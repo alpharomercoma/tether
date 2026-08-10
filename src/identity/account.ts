@@ -33,7 +33,9 @@ const config = {
 }
 
 /** Whether this build was given a Firebase project to talk to. */
-export const signInAvailable = Boolean(config.apiKey && config.authDomain && config.projectId)
+export const signInAvailable = Boolean(
+  config.apiKey && config.authDomain && config.projectId,
+)
 
 /** Loaded on demand so an unconfigured build never pays for the Firebase SDK. */
 async function auth() {

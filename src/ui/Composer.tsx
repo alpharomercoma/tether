@@ -24,7 +24,9 @@ export function Composer({ onSend, onAttach, onSendClip, canAttach }: ComposerPr
     try {
       await onSendClip()
     } catch (failure) {
-      setClipError(failure instanceof Error ? failure.message : 'Could not read the clipboard.')
+      setClipError(
+        failure instanceof Error ? failure.message : 'Could not read the clipboard.',
+      )
     }
   }
 
@@ -95,8 +97,21 @@ export function Composer({ onSend, onAttach, onSendClip, canAttach }: ComposerPr
           className="mb-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-full border border-hull-800 text-hull-400 transition-colors hover:border-hull-600 hover:text-hull-100 disabled:opacity-30"
         >
           <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-            <rect x="4" y="2" width="8" height="12" rx="1.5" stroke="currentColor" strokeWidth="1.4" />
-            <path d="M6 2h4" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+            <rect
+              x="4"
+              y="2"
+              width="8"
+              height="12"
+              rx="1.5"
+              stroke="currentColor"
+              strokeWidth="1.4"
+            />
+            <path
+              d="M6 2h4"
+              stroke="currentColor"
+              strokeWidth="1.4"
+              strokeLinecap="round"
+            />
           </svg>
         </button>
 
@@ -112,7 +127,11 @@ export function Composer({ onSend, onAttach, onSendClip, canAttach }: ComposerPr
             // Enter sends on a physical keyboard; Shift+Enter makes a new line. On a
             // touch keyboard Enter always makes a new line, since there is a send button
             // right there and nothing is more annoying than a message sent early.
-            if (event.key === 'Enter' && !event.shiftKey && matchMedia('(hover: hover)').matches) {
+            if (
+              event.key === 'Enter' &&
+              !event.shiftKey &&
+              matchMedia('(hover: hover)').matches
+            ) {
               event.preventDefault()
               void send()
             }

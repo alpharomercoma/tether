@@ -8,7 +8,8 @@ import { expect, test, type Browser, type Page } from '@playwright/test'
  * send-mode copy makes, so it is worth verifying rather than assuming.
  */
 
-const sha256 = (data: Buffer | Uint8Array) => createHash('sha256').update(data).digest('hex')
+const sha256 = (data: Buffer | Uint8Array) =>
+  createHash('sha256').update(data).digest('hex')
 
 /**
  * Each peer needs its own browser context. Two pages in one context share IndexedDB,

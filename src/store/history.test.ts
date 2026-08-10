@@ -29,7 +29,11 @@ describe('append and recent', () => {
     await history.append(message(PHONE, 1, 'second'))
     await history.append(message(MAC, 2, 'third'))
 
-    expect((await history.recent(10)).map(m => m.body)).toEqual(['first', 'second', 'third'])
+    expect((await history.recent(10)).map(m => m.body)).toEqual([
+      'first',
+      'second',
+      'third',
+    ])
   })
 
   test('recent returns the newest window, still oldest first', async () => {

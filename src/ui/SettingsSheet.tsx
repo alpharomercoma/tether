@@ -23,7 +23,12 @@ export function SettingsSheet({
 
   return (
     <div className="fixed inset-0 z-10 flex flex-col justify-end bg-hull-950/70 backdrop-blur-sm">
-      <button type="button" className="flex-1" aria-label="Close settings" onClick={onClose} />
+      <button
+        type="button"
+        className="flex-1"
+        aria-label="Close settings"
+        onClick={onClose}
+      />
 
       <div
         role="dialog"
@@ -108,7 +113,9 @@ function AccountRow({ account }: { account: Account | null }) {
         )}
 
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm text-hull-100">{account?.name ?? 'Not signed in'}</p>
+          <p className="truncate text-sm text-hull-100">
+            {account?.name ?? 'Not signed in'}
+          </p>
           <p className="truncate text-xs text-hull-500">
             {account?.email ?? 'Optional — only sets your name and picture'}
           </p>
@@ -125,9 +132,8 @@ function AccountRow({ account }: { account: Account | null }) {
       </div>
 
       <p className="mt-2.5 text-xs leading-relaxed text-hull-500">
-        Signing in does not secure anything. Tether has no server to check a Google
-        account against — what protects your devices is the pairing and the emoji you
-        matched.
+        Signing in does not secure anything. Tether has no server to check a Google account
+        against — what protects your devices is the pairing and the emoji you matched.
       </p>
 
       {problem && <p className="mt-2 text-xs text-hull-400">{problem}</p>}

@@ -78,7 +78,10 @@ export interface ReencodeOptions {
  * Falls back to the original when the browser cannot decode the image, rather than
  * sending something broken.
  */
-export async function reencodeImage(file: Blob, { quality, maxEdge = 2048 }: ReencodeOptions) {
+export async function reencodeImage(
+  file: Blob,
+  { quality, maxEdge = 2048 }: ReencodeOptions,
+) {
   try {
     const bitmap = await createImageBitmap(file)
     const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height))

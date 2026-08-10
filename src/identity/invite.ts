@@ -39,7 +39,9 @@ export function decodeInvite(text: string): Required<Invite> {
 
   const version = raw[0]
   if (version !== VERSION) {
-    throw new Error(`This pairing code uses version ${version}; this app speaks version ${VERSION}.`)
+    throw new Error(
+      `This pairing code uses version ${version}; this app speaks version ${VERSION}.`,
+    )
   }
 
   const keyLength = raw[1]

@@ -56,9 +56,7 @@ export function PresenceHeader({
         </button>
       </div>
 
-      <p className="tabular pb-2.5 text-center text-[11px] text-hull-500">
-        {description}
-      </p>
+      <p className="tabular pb-2.5 text-center text-[11px] text-hull-500">{description}</p>
     </header>
   )
 }

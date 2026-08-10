@@ -31,12 +31,18 @@ describe('loadOrCreateDeviceKeys', () => {
   test('the key recovered from storage is still usable for key agreement', async () => {
     const mac = await loadOrCreateDeviceKeys()
     const phone = await generateDeviceKeys()
-    const expected = await derivePairing(mac.privateKey, await exportPublicKey(phone.publicKey))
+    const expected = await derivePairing(
+      mac.privateKey,
+      await exportPublicKey(phone.publicKey),
+    )
 
     // Second call reads the key back out of IndexedDB rather than returning the one
     // just generated — that round trip is the thing worth proving.
     const reloaded = await loadOrCreateDeviceKeys()
-    const actual = await derivePairing(reloaded.privateKey, await exportPublicKey(phone.publicKey))
+    const actual = await derivePairing(
+      reloaded.privateKey,
+      await exportPublicKey(phone.publicKey),
+    )
 
     expect(actual.roomId).toBe(expected.roomId)
   })

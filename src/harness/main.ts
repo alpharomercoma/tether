@@ -74,10 +74,11 @@ const harness: Harness = {
   },
 
   async intrude({ roomId, relayPassword }) {
-    const contentKey = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, [
-      'encrypt',
-      'decrypt',
-    ])
+    const contentKey = await crypto.subtle.generateKey(
+      { name: 'AES-GCM', length: 256 },
+      false,
+      ['encrypt', 'decrypt'],
+    )
 
     listen(createRelayLink({ roomId, relayPassword, contentKey, safetyCode: [] }))
   },

@@ -136,7 +136,10 @@ export function receiveFiles(link: Link, options: ReceiveOptions): () => void {
 
     enqueue(async () => {
       if (frame.t === 'begin') {
-        const sink = await options.createSink({ name: frame.name, mimeType: frame.mimeType })
+        const sink = await options.createSink({
+          name: frame.name,
+          mimeType: frame.mimeType,
+        })
 
         // Slices go in one end and land in the sink as they arrive, unpacked on the
         // way. Nothing accumulates: this is what keeps a file bigger than memory from
@@ -152,10 +155,11 @@ export function receiveFiles(link: Link, options: ReceiveOptions): () => void {
             if (done) return
             await sink.write(value as Bytes)
             written += value.length
-            options.onProgress?.(
-              frame.size ? Math.min(written / frame.size, 1) : 1,
-              { id: frame.id, name: frame.name, size: frame.size },
-            )
+            options.onProgress?.(frame.size ? Math.min(written / frame.size, 1) : 1, {
+              id: frame.id,
+              name: frame.name,
+              size: frame.size,
+            })
           }
         })()
 

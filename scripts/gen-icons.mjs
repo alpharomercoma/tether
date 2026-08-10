@@ -27,5 +27,8 @@ for (const { svg, out, size } of targets) {
 }
 
 // The favicon is the same mark, served as SVG so it stays crisp at any size.
-await writeFile(join(outDir, 'favicon.svg'), await readFile(join(root, 'assets', 'icon.svg')))
+await writeFile(
+  join(outDir, 'favicon.svg'),
+  await readFile(join(root, 'assets', 'icon.svg')),
+)
 console.log('  favicon.svg')

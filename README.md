@@ -3,6 +3,8 @@
 **Send files and messages straight between your own devices, over your own network.
 No server, no database, no account required.**
 
+**→ [alpharomercoma.github.io/tether](https://alpharomercoma.github.io/tether/)**
+
 Tether is a small web app you open on two devices — say a phone and a laptop — on the
 same Wi-Fi or hotspot. They connect directly over WebRTC and everything you send travels
 device to device. Nothing is uploaded anywhere. The only thing hosted is the page itself,
@@ -127,6 +129,10 @@ goes honest when the other side disappears.
 Pushing to `main` builds and publishes to GitHub Pages. The workflow typechecks and runs
 the unit tests first. Set `GITHUB_PAGES=true` when building by hand, so asset paths are
 prefixed with the repository name.
+
+`node scripts/live-check.mjs` verifies the deployed site rather than a local build: asset
+paths under the Pages subpath, the service worker and its precache, an offline reload, and
+two real peers pairing and transferring a file.
 
 ## Why there is no sign-in
 

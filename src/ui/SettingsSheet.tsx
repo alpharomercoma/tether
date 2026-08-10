@@ -19,8 +19,15 @@ export function SettingsSheet({
     <div className="fixed inset-0 z-10 flex flex-col justify-end bg-hull-950/70 backdrop-blur-sm">
       <button type="button" className="flex-1" aria-label="Close settings" onClick={onClose} />
 
-      <div className="mx-auto w-full max-w-2xl rounded-t-2xl border-t border-hull-800 bg-hull-900 px-5 pt-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
-        <h2 className="text-sm font-medium text-hull-50">Settings</h2>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="settings-title"
+        className="mx-auto w-full max-w-2xl rounded-t-2xl border-t border-hull-800 bg-hull-900 px-5 pt-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]"
+      >
+        <h2 id="settings-title" className="text-sm font-medium text-hull-50">
+          Settings
+        </h2>
 
         <div className="mt-4 space-y-1">
           <Row

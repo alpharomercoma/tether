@@ -2,12 +2,19 @@ import { useRef, useState } from 'react'
 
 export interface ComposerProps {
   onSend(body: string): Promise<void>
-  disabled: boolean
+  onAttach(file: File): void
+  /**
+   * Text is always allowed: it is stored locally and reconciled the next time the
+   * devices meet. A file has nowhere to go without a live connection, so attaching is
+   * gated separately rather than greying out the whole composer.
+   */
+  canAttach: boolean
 }
 
-export function Composer({ onSend, disabled }: ComposerProps) {
+export function Composer({ onSend, onAttach, canAttach }: ComposerProps) {
   const [draft, setDraft] = useState('')
   const field = useRef<HTMLTextAreaElement>(null)
+  const picker = useRef<HTMLInputElement>(null)
 
   const send = async () => {
     const body = draft.trim()
@@ -35,6 +42,34 @@ export function Composer({ onSend, disabled }: ComposerProps) {
       className="border-t border-hull-850 bg-hull-950"
     >
       <div className="mx-auto flex w-full max-w-2xl items-end gap-2 px-3 py-3">
+        <input
+          ref={picker}
+          type="file"
+          className="sr-only"
+          onChange={event => {
+            const [file] = event.target.files ?? []
+            if (file) onAttach(file)
+            // Reset so picking the same file twice in a row still fires.
+            event.target.value = ''
+          }}
+        />
+        <button
+          type="button"
+          onClick={() => picker.current?.click()}
+          disabled={!canAttach}
+          aria-label="Attach a file"
+          className="mb-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-full border border-hull-800 text-hull-400 transition-colors hover:border-hull-600 hover:text-hull-100 disabled:opacity-30"
+        >
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path
+              d="M8 3.5v9M3.5 8h9"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+            />
+          </svg>
+        </button>
+
         <textarea
           ref={field}
           value={draft}
@@ -58,7 +93,7 @@ export function Composer({ onSend, disabled }: ComposerProps) {
 
         <button
           type="submit"
-          disabled={!draft.trim() || disabled}
+          disabled={!draft.trim()}
           aria-label="Send"
           className="mb-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-full bg-hull-100 text-hull-950 transition-opacity disabled:opacity-25"
         >

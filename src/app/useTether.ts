@@ -15,6 +15,9 @@ import {
   rememberPeer,
   type PairedPeer,
 } from '../identity/store'
+import { reencodeImage, type SendMode } from '../files/compress'
+import { createOpfsSink } from '../files/sink'
+import { receiveFiles, sendFile } from '../files/transfer'
 import { openHistory, type Message } from '../store/history'
 import { startSync } from '../store/sync'
 import { createRelayLink } from '../transport/relay-link'
@@ -53,10 +56,14 @@ export interface TetherApi {
   messages: Message[]
   busy: boolean
 
+  /** Live progress by message id, 0 to 1, for transfers still moving. */
+  transfers: Record<string, number>
+
   beginPairing(inviteText: string): Promise<void>
   confirmPairing(): Promise<void>
   cancelPairing(): void
   sendText(body: string): Promise<void>
+  send(file: File, mode: SendMode): Promise<void>
   unpair(): Promise<void>
   clearHistory(): Promise<void>
 }
@@ -87,6 +94,7 @@ export function useTether(): TetherApi {
   const [rtt, setRtt] = useState<number | null>(null)
   const [messages, setMessages] = useState<Message[]>([])
   const [busy, setBusy] = useState(false)
+  const [transfers, setTransfers] = useState<Record<string, number>>({})
 
   /** Held while the safety code is on screen, before the pairing is committed. */
   const [candidate, setCandidate] = useState<{ pairing: Pairing; peer: PairedPeer } | null>(null)
@@ -98,6 +106,14 @@ export function useTether(): TetherApi {
   const refreshMessages = useCallback(async () => {
     setMessages(await history.recent(HISTORY_WINDOW))
   }, [history])
+
+  const setProgress = useCallback((id: string, fraction: number) => {
+    setTransfers(current => ({ ...current, [id]: fraction }))
+  }, [])
+
+  const clearProgress = useCallback((id: string) => {
+    setTransfers(({ [id]: _done, ...rest }) => rest)
+  }, [])
 
   // Load identity and any existing pairing once, on open.
   useEffect(() => {
@@ -129,6 +145,7 @@ export function useTether(): TetherApi {
 
     let live: Link | undefined
     let stopSync: (() => void) | undefined
+    let stopReceiving: (() => void) | undefined
     let cancelled = false
 
     void (async () => {
@@ -149,11 +166,36 @@ export function useTether(): TetherApi {
         })()
       })
       stopSync = startSync({ link: live, history, onMessages: () => void refreshMessages() })
+
+      stopReceiving = receiveFiles(live, {
+        createSink: file => createOpfsSink(file.name),
+        onProgress: (fraction, file) => setProgress(file.id, fraction),
+        onComplete: async received => {
+          clearProgress(received.id)
+          // The sender's message describes the file; this fills in where the bytes
+          // actually landed so it can be re-opened after a reload.
+          const existing = (await history.recent(HISTORY_WINDOW)).find(
+            message => message.kind === 'file' && message.body === received.name,
+          )
+          if (existing?.file) {
+            await history.append({
+              ...existing,
+              file: { ...existing.file, storedName: received.storedName },
+            })
+          }
+          await refreshMessages()
+        },
+        onError: (error, file) => {
+          clearProgress(file.id)
+          console.warn(`tether: ${file.name} did not finish`, error)
+        },
+      })
     })()
 
     return () => {
       cancelled = true
       stopSync?.()
+      stopReceiving?.()
       live?.close()
       link.current = null
       setLinkState('disconnected')
@@ -267,6 +309,53 @@ export function useTether(): TetherApi {
     [history, refreshMessages, selfId],
   )
 
+  const send = useCallback(
+    async (file: File, mode: SendMode) => {
+      if (!selfId) return
+      if (link.current?.state !== 'connected') {
+        throw new Error('Connect to the other device before sending a file.')
+      }
+
+      // Lossy re-encoding happens up front, on the whole image, so the size shown to
+      // the sender is the size that actually goes over the wire.
+      const payload = mode === 'lossy' ? await reencodeImage(file, { quality: 0.7 }) : file
+
+      const counter = await history.nextCounter(selfId)
+      const message: Message = {
+        id: `${selfId}:${counter}`,
+        deviceId: selfId,
+        counter,
+        kind: 'file',
+        body: file.name,
+        sentAt: Date.now(),
+        file: { size: payload.size, mimeType: payload.type || 'application/octet-stream' },
+      }
+
+      await history.append(message)
+      await refreshMessages()
+      await link.current.send('chat', encode(JSON.stringify(message)))
+
+      setBusy(true)
+      try {
+        await sendFile(
+          link.current,
+          {
+            stream: payload.stream(),
+            size: payload.size,
+            name: file.name,
+            mimeType: message.file!.mimeType,
+            mode,
+          },
+          fraction => setProgress(message.id, fraction),
+        )
+      } finally {
+        setBusy(false)
+        clearProgress(message.id)
+      }
+    },
+    [clearProgress, history, refreshMessages, selfId, setProgress],
+  )
+
   const unpair = useCallback(async () => {
     if (peer) await forgetPeer(peer.id)
     setPeer(null)
@@ -292,10 +381,12 @@ export function useTether(): TetherApi {
     safetyCode: candidate?.pairing.safetyCode ?? null,
     messages,
     busy,
+    transfers,
     beginPairing,
     confirmPairing,
     cancelPairing,
     sendText,
+    send,
     unpair,
     clearHistory,
   }

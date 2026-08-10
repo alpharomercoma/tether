@@ -1,12 +1,15 @@
 import { useEffect, useRef } from 'react'
+import { FileBubble } from './FileBubble'
 import type { Message } from '../store/history'
 
 export interface MessageListProps {
   messages: Message[]
   selfId: string
+  /** Live transfer progress by message id. */
+  transfers: Record<string, number>
 }
 
-export function MessageList({ messages, selfId }: MessageListProps) {
+export function MessageList({ messages, selfId, transfers }: MessageListProps) {
   const bottom = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -35,6 +38,7 @@ export function MessageList({ messages, selfId }: MessageListProps) {
             // A timestamp on every line is noise. Show one where it says something:
             // at the end of a run, or before a gap in the conversation.
             showTime={!continues(message, messages[index + 1])}
+            progress={transfers[message.id]}
           />
         ))}
       </ol>
@@ -59,11 +63,13 @@ function Bubble({
   mine,
   grouped,
   showTime,
+  progress,
 }: {
   message: Message
   mine: boolean
   grouped: boolean
   showTime: boolean
+  progress?: number
 }) {
   return (
     <li
@@ -73,16 +79,20 @@ function Bubble({
         grouped ? 'mt-0' : 'mt-2.5',
       ].join(' ')}
     >
-      <div
-        className={[
-          'rounded-2xl px-3.5 py-2 text-[15px] leading-snug wrap-anywhere',
-          mine
-            ? 'bg-hull-700 text-hull-50'
-            : 'border border-hull-800 bg-hull-900 text-hull-100',
-        ].join(' ')}
-      >
-        {message.body}
-      </div>
+      {message.kind === 'file' ? (
+        <FileBubble message={message} mine={mine} progress={progress} />
+      ) : (
+        <div
+          className={[
+            'rounded-2xl px-3.5 py-2 text-[15px] leading-snug wrap-anywhere',
+            mine
+              ? 'bg-hull-700 text-hull-50'
+              : 'border border-hull-800 bg-hull-900 text-hull-100',
+          ].join(' ')}
+        >
+          {message.body}
+        </div>
+      )}
       {showTime && (
         <time
           dateTime={new Date(message.sentAt).toISOString()}

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Composer } from './Composer'
 import { MessageList } from './MessageList'
 import { PresenceHeader } from './PresenceHeader'
+import { SendFileSheet } from './SendFileSheet'
 import { SettingsSheet } from './SettingsSheet'
 import type { TetherApi } from '../app/useTether'
 
@@ -12,6 +13,7 @@ export interface ChatScreenProps {
 
 export function ChatScreen({ tether, selfId }: ChatScreenProps) {
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [attached, setAttached] = useState<File | null>(null)
   const peerName = tether.peer?.name ?? 'the other device'
 
   return (
@@ -26,7 +28,11 @@ export function ChatScreen({ tether, selfId }: ChatScreenProps) {
         onOpenSettings={() => setSettingsOpen(true)}
       />
 
-      <MessageList messages={tether.messages} selfId={selfId} />
+      <MessageList
+        messages={tether.messages}
+        selfId={selfId}
+        transfers={tether.transfers}
+      />
 
       {tether.linkState !== 'connected' && (
         <p className="border-t border-hull-850 px-4 py-2 text-center text-[11px] text-hull-500">
@@ -35,7 +41,22 @@ export function ChatScreen({ tether, selfId }: ChatScreenProps) {
         </p>
       )}
 
-      <Composer onSend={tether.sendText} disabled={false} />
+      <Composer
+        onSend={tether.sendText}
+        onAttach={setAttached}
+        canAttach={tether.linkState === 'connected'}
+      />
+
+      {attached && (
+        <SendFileSheet
+          file={attached}
+          onCancel={() => setAttached(null)}
+          onSend={async mode => {
+            await tether.send(attached, mode)
+            setAttached(null)
+          }}
+        />
+      )}
 
       {settingsOpen && (
         <SettingsSheet

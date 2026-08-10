@@ -21,10 +21,16 @@ export interface Message {
   /** Monotonic per device. Together with deviceId this orders the log. */
   counter: number
   kind: MessageKind
+  /** Text content, or the file name for a `file` message. */
   body: string
   sentAt: number
-  /** Set for `file` messages; links to the transfer record. */
-  transferId?: string
+  /** Present on `file` messages. */
+  file?: {
+    size: number
+    mimeType: string
+    /** Where the received bytes were saved, if they can be re-opened later. */
+    storedName?: string
+  }
 }
 
 /** The highest counter held for each device, as sent to a peer to start a backfill. */

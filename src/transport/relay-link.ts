@@ -46,6 +46,14 @@ const HEARTBEAT_MS = 2000
 const PING_TIMEOUT_MS = 2000
 const MISSED_BEATS_BEFORE_DOWN = 2
 
+/**
+ * A saturated channel delays ping replies well past their timeout, so a large transfer
+ * used to look exactly like a dead peer and tore down its own connection partway
+ * through. Traffic in either direction is itself proof the peer is there, so recent
+ * activity vetoes the heartbeat's verdict.
+ */
+const ACTIVITY_GRACE_MS = 5000
+
 const DEAD_CONNECTION_STATES: RTCPeerConnectionState[] = ['disconnected', 'failed', 'closed']
 
 type Action = MessageAction<Bytes>
@@ -100,6 +108,7 @@ export function createRelayLink(pairing: Pairing, options: RelayLinkOptions = {}
     const action: Action = room.makeAction<Bytes>(channel)
 
     action.onMessage = (data: Bytes, context: MessageContext) => {
+      noteActivity()
       void deliver(channel, data, toMeta(context.metadata))
     }
     action.onReceiveProgress = (fraction: number, context: ActionProgressContext) => {
@@ -132,6 +141,14 @@ export function createRelayLink(pairing: Pairing, options: RelayLinkOptions = {}
   let heartbeat: ReturnType<typeof setInterval> | undefined
   let missedBeats = 0
   let lastRtt: number | null = null
+  let lastActivityAt = 0
+
+  const noteActivity = () => {
+    lastActivityAt = Date.now()
+    missedBeats = 0
+  }
+
+  const recentlyActive = () => Date.now() - lastActivityAt < ACTIVITY_GRACE_MS
 
   const markDown = () => {
     if (!peerId) return
@@ -155,7 +172,12 @@ export function createRelayLink(pairing: Pairing, options: RelayLinkOptions = {}
     const connection = room.getPeers()[target]
     if (connection) {
       connection.addEventListener('connectionstatechange', () => {
-        if (DEAD_CONNECTION_STATES.includes(connection.connectionState)) markDown()
+        // 'disconnected' is often transient under load and recovers on its own;
+        // 'failed' and 'closed' are terminal.
+        const dead = DEAD_CONNECTION_STATES.includes(connection.connectionState)
+        if (dead && !(connection.connectionState === 'disconnected' && recentlyActive())) {
+          markDown()
+        }
       })
     }
 
@@ -165,8 +187,11 @@ export function createRelayLink(pairing: Pairing, options: RelayLinkOptions = {}
 
         try {
           lastRtt = await withTimeout(room.ping(target), PING_TIMEOUT_MS)
-          missedBeats = 0
+          noteActivity()
         } catch {
+          // Under a heavy transfer the reply simply queues behind the data. Traffic
+          // is proof enough that the peer is alive.
+          if (recentlyActive()) return
           missedBeats += 1
           if (missedBeats >= MISSED_BEATS_BEFORE_DOWN) markDown()
         }
@@ -176,6 +201,7 @@ export function createRelayLink(pairing: Pairing, options: RelayLinkOptions = {}
 
   room.onPeerJoin = joined => {
     peerId = joined
+    noteActivity()
     setState('connected')
     startHeartbeat(joined)
   }
@@ -199,6 +225,7 @@ export function createRelayLink(pairing: Pairing, options: RelayLinkOptions = {}
       const action = actions.get(channel)
       if (!action) throw new Error(`unknown channel: ${channel}`)
 
+      noteActivity()
       await action.send(await seal(pairing.contentKey, data), {
         target: peerId,
         metadata,

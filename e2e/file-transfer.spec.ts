@@ -103,3 +103,43 @@ test('a compressed file also arrives byte for byte', async ({ browser }) => {
 
   expect(sha256(saved)).toBe(sha256(content))
 })
+
+test('two files with the same name stay distinct', async ({ browser }) => {
+  // Received files used to be matched to their message by filename, so a second file
+  // called the same thing overwrote the first one's record: the first bubble ended up
+  // offering the second file's bytes, and the second bubble offered nothing at all.
+  const { mac, phone } = await twoDevices(browser)
+  await pair(mac, phone)
+
+  const first = Buffer.from('the first report, entirely different content')
+  const second = Buffer.from('the second report')
+
+  for (const content of [first, second]) {
+    await mac.locator('input[type=file]').setInputFiles({
+      name: 'report.txt',
+      mimeType: 'text/plain',
+      buffer: content,
+    })
+    const sheet = mac.getByRole('dialog')
+    await sheet.getByRole('radio', { name: /Original/ }).check()
+    await sheet.getByRole('button', { name: 'Send', exact: true }).click()
+    await sheet.waitFor({ state: 'detached' })
+  }
+
+  // Both must be independently saveable — under the old matching the second had no
+  // Save button, because its record never got a storage location written to it.
+  const saves = phone.getByRole('button', { name: 'Save' })
+  await expect(saves).toHaveCount(2, { timeout: 60_000 })
+
+  const saved: string[] = []
+  for (const index of [0, 1]) {
+    const [download] = await Promise.all([
+      phone.waitForEvent('download'),
+      saves.nth(index).click(),
+    ])
+    saved.push((await readFile(await download.path())).toString())
+  }
+
+  // Each bubble offers its own file, in order, rather than both pointing at one.
+  expect(saved).toEqual([first.toString(), second.toString()])
+})

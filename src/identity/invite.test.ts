@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { decodeInvite, encodeInvite } from './invite'
+import { decodeInvite, encodeInvite, joinOfflineCode, splitOfflineCode } from './invite'
 import { exportPublicKey, generateDeviceKeys } from '../crypto/pairing'
 
 async function aPublicKey() {
@@ -33,6 +33,20 @@ describe('invite codec', () => {
 
   test('rejects text that is not an invite', () => {
     expect(() => decodeInvite('hello')).toThrow()
+  })
+
+  test('an offline code carries both halves and splits back apart', async () => {
+    const invite = encodeInvite({ publicKey: await aPublicKey(), name: 'Mac' })
+
+    const split = splitOfflineCode(joinOfflineCode(invite, 'SESSIONCODE'))
+
+    expect(split.invite).toBe(invite)
+    expect(split.sessionCode).toBe('SESSIONCODE')
+    expect(decodeInvite(split.invite).name).toBe('Mac')
+  })
+
+  test('rejects an offline code missing one of its halves', () => {
+    expect(() => splitOfflineCode('onlyonepart')).toThrow()
   })
 
   test('rejects an invite whose key is the wrong length', async () => {

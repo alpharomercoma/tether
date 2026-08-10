@@ -17,11 +17,14 @@ import type { Sink } from './sink'
 const CHANNEL: Channel = 'file'
 
 /**
- * 256 KiB. The transport splits anything larger for the wire, so this only decides how
- * often we seal, await, and report progress — small enough to keep the progress bar
- * moving, large enough that per-slice overhead stays negligible.
+ * 128 KiB.
+ *
+ * A raw data channel caps a single message at 256 KiB, and a slice carries sealing and
+ * framing overhead on top of its payload — so 256 KiB slices would be rejected outright
+ * on the direct QR path, where nothing chunks them for us. Halving it leaves ample room
+ * and still keeps per-slice overhead negligible.
  */
-const SLICE_BYTES = 256 * 1024
+const SLICE_BYTES = 128 * 1024
 
 type Frame =
   | { t: 'begin'; id: string; name: string; mimeType: string; size: number; mode: SendMode }

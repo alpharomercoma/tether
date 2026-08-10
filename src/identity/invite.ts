@@ -54,6 +54,27 @@ export function decodeInvite(text: string): Required<Invite> {
   }
 }
 
+/**
+ * The offline flow needs both halves in one code: who you are, and how to reach you.
+ * Sending them as separate scans would double the number of times two people have to
+ * point phones at each other. A dot is outside the base64url alphabet, so it separates
+ * the two unambiguously.
+ */
+export function joinOfflineCode(invite: string, sessionCode: string): string {
+  return `${invite}.${sessionCode}`
+}
+
+/** Splits {@link joinOfflineCode}. Throws if the code is not in that form. */
+export function splitOfflineCode(code: string): { invite: string; sessionCode: string } {
+  const [invite, sessionCode, ...rest] = code.trim().split('.')
+
+  if (!invite || !sessionCode || rest.length) {
+    throw new Error('That is not an offline pairing code.')
+  }
+
+  return { invite, sessionCode }
+}
+
 /** base64url — no padding, and safe inside a URL or a QR alphanumeric run. */
 function toBase64Url(bytes: Bytes): string {
   let binary = ''

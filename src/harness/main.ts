@@ -13,6 +13,7 @@ import {
   type DeviceKeys,
 } from '../crypto/pairing'
 import { createRelayLink } from '../transport/relay-link'
+import { answerOverQr, offerOverQr, type QrSession } from '../transport/qr-link'
 import type { Link } from '../transport/link'
 
 /** What a peer needs to reach the room, minus the secret that authenticates it. */
@@ -30,6 +31,11 @@ export interface Harness {
    * itself. Exists so the tests can prove the handshake denies such a peer.
    */
   intrude(room: RoomCoordinates): Promise<void>
+  /** Offline path: produce an offer code, then take the peer's answer code. */
+  qrOffer(peerPublicKeyB64: string): Promise<string>
+  /** Offline path: take the peer's offer code and produce an answer code. */
+  qrAnswer(peerPublicKeyB64: string, offerCode: string): Promise<string>
+  qrAcceptAnswer(answerCode: string): Promise<void>
   state(): string
   sendChat(text: string): Promise<void>
   received(): string[]
@@ -39,6 +45,8 @@ export interface Harness {
 
 let keys: DeviceKeys | undefined
 let link: Link | undefined
+let session: QrSession | undefined
+let qrPairing: Awaited<ReturnType<typeof derivePairing>> | undefined
 const inbox: string[] = []
 
 function listen(created: Link) {
@@ -74,6 +82,30 @@ const harness: Harness = {
     listen(createRelayLink({ roomId, relayPassword, contentKey, safetyCode: [] }))
   },
 
+  async qrOffer(peerPublicKeyB64) {
+    if (!keys) throw new Error('call createIdentity first')
+
+    qrPairing = await derivePairing(keys.privateKey, fromBase64(peerPublicKeyB64))
+    session = await offerOverQr()
+    listen(session.link)
+    return session.code
+  },
+
+  async qrAnswer(peerPublicKeyB64, offerCode) {
+    if (!keys) throw new Error('call createIdentity first')
+
+    qrPairing = await derivePairing(keys.privateKey, fromBase64(peerPublicKeyB64))
+    session = await answerOverQr()
+    listen(session.link)
+    await session.accept(offerCode, qrPairing)
+    return session.code
+  },
+
+  async qrAcceptAnswer(answerCode) {
+    if (!session || !qrPairing) throw new Error('no QR session in progress')
+    await session.accept(answerCode, qrPairing)
+  },
+
   state: () => link?.state ?? 'disconnected',
 
   async sendChat(text) {
@@ -88,7 +120,10 @@ const harness: Harness = {
     return link.rtt()
   },
 
-  close: () => link?.close(),
+  close: () => {
+    session?.cancel()
+    link?.close()
+  },
 }
 
 declare global {

@@ -25,6 +25,9 @@ async function twoDevices(browser: Browser) {
 async function pair(a: Page, b: Page) {
   await a.goto('/')
   await b.goto('/')
+  // The written code is the fallback path; the primary one needs a camera.
+  await a.getByText('No camera?').click()
+  await b.getByText('No camera?').click()
   await a.waitForSelector('textarea#peer-code')
   await b.waitForSelector('textarea#peer-code')
 
@@ -33,8 +36,8 @@ async function pair(a: Page, b: Page) {
 
   await a.fill('textarea#peer-code', bCode)
   await b.fill('textarea#peer-code', aCode)
-  await a.click('button[type=submit]')
-  await b.click('button[type=submit]')
+  await a.getByRole('button', { name: 'Pair with this code' }).click()
+  await b.getByRole('button', { name: 'Pair with this code' }).click()
   await a.getByText('They match').click()
   await b.getByText('They match').click()
 

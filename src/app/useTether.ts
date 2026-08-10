@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { decode, encode } from '../bytes'
+import { decode, encode, type Bytes } from '../bytes'
 import {
   derivePairing,
   exportPublicKey,
   fingerprint,
   type DeviceKeys,
-  type Pairing,
 } from '../crypto/pairing'
 import { decodeInvite, encodeInvite } from '../identity/invite'
 import {
@@ -40,6 +39,9 @@ export interface TetherApi {
   phase: Phase
   /** Stable id for this device, used to attribute messages. */
   selfId: string
+  /** This device's keypair and public point, for flows that pair out of band. */
+  keys: DeviceKeys | null
+  publicKey: Bytes | null
   /** This device's own invite, to show to the other device. */
   invite: string
   deviceName: string
@@ -59,6 +61,11 @@ export interface TetherApi {
   /** Live progress by message id, 0 to 1, for transfers still moving. */
   transfers: Record<string, number>
 
+  /**
+   * Takes over a link that was established out of band (the offline QR path) instead
+   * of building a relay link. The safety code is still confirmed before it is used.
+   */
+  adoptOfflineLink(peer: PairedPeer, link: Link, safetyCode: string[]): void
   beginPairing(inviteText: string): Promise<void>
   confirmPairing(): Promise<void>
   cancelPairing(): void
@@ -87,6 +94,7 @@ export function useTether(): TetherApi {
   const [keys, setKeys] = useState<DeviceKeys | null>(null)
   const [selfId, setSelfId] = useState('')
   const [invite, setInvite] = useState('')
+  const [publicKey, setPublicKey] = useState<Bytes | null>(null)
   const [peer, setPeer] = useState<PairedPeer | null>(null)
   const [lastSeenAt, setLastSeenAt] = useState(0)
   /** Mirrors `peer` for effects that must not re-run when it is restamped. */
@@ -99,7 +107,15 @@ export function useTether(): TetherApi {
   const [transfers, setTransfers] = useState<Record<string, number>>({})
 
   /** Held while the safety code is on screen, before the pairing is committed. */
-  const [candidate, setCandidate] = useState<{ pairing: Pairing; peer: PairedPeer } | null>(null)
+  const [candidate, setCandidate] = useState<{
+    safetyCode: string[]
+    peer: PairedPeer
+    /** Present when the link already exists, from the offline path. */
+    link?: Link
+  } | null>(null)
+
+  /** A link handed to us rather than created here. Cleared when it closes. */
+  const adopted = useRef<Link | null>(null)
 
   const history = useMemo(() => openHistory(), [])
   const link = useRef<Link | null>(null)
@@ -129,6 +145,7 @@ export function useTether(): TetherApi {
 
       setKeys(loaded)
       setSelfId(await fingerprint(publicKey))
+      setPublicKey(publicKey)
       setInvite(encodeInvite({ publicKey, name: defaultDeviceName() }))
       setPeer(paired ?? null)
       setLastSeenAt(paired?.lastSeenAt ?? 0)
@@ -154,7 +171,9 @@ export function useTether(): TetherApi {
       const pairing = await derivePairing(keys.privateKey, peer.publicKey)
       if (cancelled) return
 
-      live = createRelayLink(pairing)
+      // An offline pairing arrives already connected; only the relay path needs a
+      // link built here.
+      live = adopted.current ?? createRelayLink(pairing)
       link.current = live
       setLinkState(live.state)
 
@@ -199,6 +218,7 @@ export function useTether(): TetherApi {
       stopSync?.()
       stopReceiving?.()
       live?.close()
+      adopted.current = null
       link.current = null
       setLinkState('disconnected')
       setRtt(null)
@@ -254,7 +274,7 @@ export function useTether(): TetherApi {
       const pairing = await derivePairing(keys.privateKey, decoded.publicKey)
 
       setCandidate({
-        pairing,
+        safetyCode: pairing.safetyCode,
         peer: {
           id: await fingerprint(decoded.publicKey),
           name: decoded.name || 'Unnamed device',
@@ -268,15 +288,28 @@ export function useTether(): TetherApi {
     [keys],
   )
 
+  const adoptOfflineLink = useCallback(
+    (offlinePeer: PairedPeer, offlineLink: Link, safetyCode: string[]) => {
+      adopted.current = offlineLink
+      setCandidate({ safetyCode, peer: offlinePeer, link: offlineLink })
+      setPhase('verifying')
+    },
+    [],
+  )
+
   const confirmPairing = useCallback(async () => {
     if (!candidate) return
     await rememberPeer(candidate.peer)
     setPeer(candidate.peer)
+    setLastSeenAt(candidate.link ? Date.now() : 0)
     setCandidate(null)
     setPhase('ready')
   }, [candidate])
 
   const cancelPairing = useCallback(() => {
+    // Refusing the safety check must drop the connection, not merely hide it.
+    adopted.current?.close()
+    adopted.current = null
     setCandidate(null)
     setPhase('unpaired')
   }, [])
@@ -387,6 +420,8 @@ export function useTether(): TetherApi {
   return {
     phase,
     selfId,
+    keys,
+    publicKey,
     invite,
     deviceName,
     peer,
@@ -394,10 +429,11 @@ export function useTether(): TetherApi {
     linkState,
     rtt,
     lastSeenAt,
-    safetyCode: candidate?.pairing.safetyCode ?? null,
+    safetyCode: candidate?.safetyCode ?? null,
     messages,
     busy,
     transfers,
+    adoptOfflineLink,
     beginPairing,
     confirmPairing,
     cancelPairing,

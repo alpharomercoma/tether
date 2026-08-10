@@ -18,10 +18,12 @@ const phoPage = await pho.newPage()
 
 await macPage.goto(BASE)
 await phoPage.goto(BASE)
+await phoPage.screenshot({ path: `${OUT}/1-pair.png` })
+await macPage.getByText('No camera?').click()
+await phoPage.getByText('No camera?').click()
 await macPage.waitForSelector('textarea#peer-code')
 await phoPage.waitForSelector('textarea#peer-code')
 
-await phoPage.screenshot({ path: `${OUT}/1-pair.png` })
 console.log('captured pair screen')
 
 const macCode = await macPage.locator('p.tabular').first().innerText()
@@ -29,8 +31,8 @@ const phoCode = await phoPage.locator('p.tabular').first().innerText()
 
 await macPage.fill('textarea#peer-code', phoCode)
 await phoPage.fill('textarea#peer-code', macCode)
-await macPage.click('button[type=submit]')
-await phoPage.click('button[type=submit]')
+await macPage.getByRole('button', { name: 'Pair with this code' }).click()
+await phoPage.getByRole('button', { name: 'Pair with this code' }).click()
 
 await phoPage.waitForSelector('text=Do these match')
 await phoPage.screenshot({ path: `${OUT}/2-safety.png` })

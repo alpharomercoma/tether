@@ -1,0 +1,99 @@
+import { useEffect, useRef } from 'react'
+import type { Message } from '../store/history'
+
+export interface MessageListProps {
+  messages: Message[]
+  selfId: string
+}
+
+export function MessageList({ messages, selfId }: MessageListProps) {
+  const bottom = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    bottom.current?.scrollIntoView({ block: 'end' })
+  }, [messages.length])
+
+  if (!messages.length) {
+    return (
+      <div className="flex flex-1 items-center justify-center px-8">
+        <p className="max-w-xs text-center text-sm leading-relaxed text-hull-500">
+          Nothing here yet. Anything you send stays on these two devices.
+        </p>
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex-1 overflow-y-auto overscroll-contain">
+      <ol className="mx-auto flex w-full max-w-2xl flex-col gap-1.5 px-4 py-4">
+        {messages.map((message, index) => (
+          <Bubble
+            key={message.id}
+            message={message}
+            mine={message.deviceId === selfId}
+            grouped={continues(messages[index - 1], message)}
+            // A timestamp on every line is noise. Show one where it says something:
+            // at the end of a run, or before a gap in the conversation.
+            showTime={!continues(message, messages[index + 1])}
+          />
+        ))}
+      </ol>
+      <div ref={bottom} />
+    </div>
+  )
+}
+
+const GROUPING_WINDOW_MS = 5 * 60 * 1000
+
+/** True when `next` belongs to the same run as `previous`. */
+function continues(previous: Message | undefined, next: Message | undefined): boolean {
+  if (!previous || !next) return false
+  return (
+    previous.deviceId === next.deviceId &&
+    next.sentAt - previous.sentAt < GROUPING_WINDOW_MS
+  )
+}
+
+function Bubble({
+  message,
+  mine,
+  grouped,
+  showTime,
+}: {
+  message: Message
+  mine: boolean
+  grouped: boolean
+  showTime: boolean
+}) {
+  return (
+    <li
+      className={[
+        'flex max-w-[82%] flex-col',
+        mine ? 'self-end items-end' : 'self-start items-start',
+        grouped ? 'mt-0' : 'mt-2.5',
+      ].join(' ')}
+    >
+      <div
+        className={[
+          'rounded-2xl px-3.5 py-2 text-[15px] leading-snug wrap-anywhere',
+          mine
+            ? 'bg-hull-700 text-hull-50'
+            : 'border border-hull-800 bg-hull-900 text-hull-100',
+        ].join(' ')}
+      >
+        {message.body}
+      </div>
+      {showTime && (
+        <time
+          dateTime={new Date(message.sentAt).toISOString()}
+          className="tabular mt-1 px-1 text-[10px] text-hull-600"
+        >
+          {new Date(message.sentAt).toLocaleTimeString([], {
+            hour: '2-digit',
+            minute: '2-digit',
+          })}
+        </time>
+      )}
+    </li>
+  )
+}

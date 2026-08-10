@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { derivePairing, exportPublicKey, generateDeviceKeys } from './pairing'
+import { derivePairing, exportPublicKey, fingerprint, generateDeviceKeys } from './pairing'
 import { open, seal } from './seal'
 
 /** Simulates two devices meeting: each generates keys, then derives from the other's. */
@@ -61,6 +61,18 @@ describe('derivePairing', () => {
     const attacked = await derivePairing(mac.privateKey, await exportPublicKey(attacker.publicKey))
 
     expect(attacked.safetyCode).not.toEqual(honest.safetyCode)
+  })
+
+  test('fingerprints are stable per key and differ between keys', async () => {
+    const mac = await generateDeviceKeys()
+    const phone = await generateDeviceKeys()
+    const macKey = await exportPublicKey(mac.publicKey)
+
+    expect(await fingerprint(macKey)).toBe(await fingerprint(macKey))
+    expect(await fingerprint(macKey)).toMatch(/^[0-9a-f]{16}$/)
+    expect(await fingerprint(macKey)).not.toBe(
+      await fingerprint(await exportPublicKey(phone.publicKey)),
+    )
   })
 
   test('what one device seals with the content key, the other opens', async () => {

@@ -34,6 +34,20 @@ const CHANNELS: Channel[] = ['chat', 'file', 'clip', 'sync']
 /** Connect to several relays at once so one going down does not strand the pairing. */
 const RELAY_REDUNDANCY = 4
 
+/**
+ * Liveness settings.
+ *
+ * WebRTC alone takes upwards of twelve seconds to admit a peer has gone — long enough
+ * for the app to keep claiming a device is reachable well after its browser was closed.
+ * Since honest presence is the point, the link watches the underlying peer connection
+ * directly and also pings, so a device that goes away is noticed in a few seconds.
+ */
+const HEARTBEAT_MS = 2000
+const PING_TIMEOUT_MS = 2000
+const MISSED_BEATS_BEFORE_DOWN = 2
+
+const DEAD_CONNECTION_STATES: RTCPeerConnectionState[] = ['disconnected', 'failed', 'closed']
+
 type Action = MessageAction<Bytes>
 
 /** Trystero's metadata is any JSON value; the app only ever sends objects. */
@@ -115,15 +129,60 @@ export function createRelayLink(pairing: Pairing, options: RelayLinkOptions = {}
     for (const handler of handlers) handler(plaintext, meta)
   }
 
+  let heartbeat: ReturnType<typeof setInterval> | undefined
+  let missedBeats = 0
+  let lastRtt: number | null = null
+
+  const markDown = () => {
+    if (!peerId) return
+    peerId = null
+    lastRtt = null
+    stopHeartbeat()
+    setState('disconnected')
+  }
+
+  function stopHeartbeat() {
+    clearInterval(heartbeat)
+    heartbeat = undefined
+  }
+
+  function startHeartbeat(target: string) {
+    stopHeartbeat()
+    missedBeats = 0
+
+    // The peer connection itself reports trouble sooner than a ping round trip can,
+    // so watch it directly and keep the ping as the backstop.
+    const connection = room.getPeers()[target]
+    if (connection) {
+      connection.addEventListener('connectionstatechange', () => {
+        if (DEAD_CONNECTION_STATES.includes(connection.connectionState)) markDown()
+      })
+    }
+
+    heartbeat = setInterval(() => {
+      void (async () => {
+        if (peerId !== target) return
+
+        try {
+          lastRtt = await withTimeout(room.ping(target), PING_TIMEOUT_MS)
+          missedBeats = 0
+        } catch {
+          missedBeats += 1
+          if (missedBeats >= MISSED_BEATS_BEFORE_DOWN) markDown()
+        }
+      })()
+    }, HEARTBEAT_MS)
+  }
+
   room.onPeerJoin = joined => {
     peerId = joined
     setState('connected')
+    startHeartbeat(joined)
   }
 
   room.onPeerLeave = left => {
     if (left !== peerId) return
-    peerId = null
-    setState('disconnected')
+    markDown()
   }
 
   return {
@@ -167,17 +226,28 @@ export function createRelayLink(pairing: Pairing, options: RelayLinkOptions = {}
       return () => stateHandlers.delete(handler)
     },
 
-    rtt() {
-      if (!peerId) return Promise.reject(new Error('no peer connected'))
-      return room.ping(peerId)
+    async rtt() {
+      if (!peerId) throw new Error('no peer connected')
+      // The heartbeat is already measuring; reuse its reading rather than adding
+      // traffic every time the UI wants to show a number.
+      return lastRtt ?? withTimeout(room.ping(peerId), PING_TIMEOUT_MS)
     },
 
     close() {
+      stopHeartbeat()
       room.leave()
       peerId = null
       setState('disconnected')
     },
   }
+}
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>
+  const expiry = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error('timed out')), ms)
+  })
+  return Promise.race([promise, expiry]).finally(() => clearTimeout(timer))
 }
 
 /** Trystero hands back whatever shape was sent; normalise it to our byte type. */

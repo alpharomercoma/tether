@@ -43,6 +43,16 @@ export async function exportPublicKey(publicKey: CryptoKey): Promise<Bytes> {
   return new Uint8Array(await crypto.subtle.exportKey('raw', publicKey))
 }
 
+/**
+ * A short, stable id for a device, derived from its public key. Used to attribute
+ * messages in history, so it must not change between sessions — which is why it comes
+ * from the key rather than from anything the transport assigns.
+ */
+export async function fingerprint(publicKey: Bytes): Promise<string> {
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', publicKey))
+  return toHex(digest.slice(0, 8) as Bytes)
+}
+
 async function sharedSecret(privateKey: CryptoKey, peerPublicKeyRaw: Bytes) {
   const peerPublicKey = await crypto.subtle.importKey('raw', peerPublicKeyRaw, CURVE, true, [])
   const bits = await crypto.subtle.deriveBits(

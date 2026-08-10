@@ -1,0 +1,99 @@
+import { useState } from 'react'
+
+export interface SettingsSheetProps {
+  peerName: string
+  onClose(): void
+  onClearHistory(): Promise<void>
+  onUnpair(): Promise<void>
+}
+
+export function SettingsSheet({
+  peerName,
+  onClose,
+  onClearHistory,
+  onUnpair,
+}: SettingsSheetProps) {
+  const [confirming, setConfirming] = useState<'history' | 'unpair' | null>(null)
+
+  return (
+    <div className="fixed inset-0 z-10 flex flex-col justify-end bg-hull-950/70 backdrop-blur-sm">
+      <button type="button" className="flex-1" aria-label="Close settings" onClick={onClose} />
+
+      <div className="mx-auto w-full max-w-2xl rounded-t-2xl border-t border-hull-800 bg-hull-900 px-5 pt-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
+        <h2 className="text-sm font-medium text-hull-50">Settings</h2>
+
+        <div className="mt-4 space-y-1">
+          <Row
+            label="Clear this conversation"
+            // Deliberately explicit: there is no server to delete from, and no way to
+            // reach into the other device. Promising otherwise would be a lie.
+            note={`Wipes history on this device only. ${peerName} keeps its own copy until you clear it there too.`}
+            danger={confirming === 'history'}
+            actionLabel={confirming === 'history' ? 'Yes, clear it' : 'Clear'}
+            onAction={async () => {
+              if (confirming !== 'history') return setConfirming('history')
+              await onClearHistory()
+              setConfirming(null)
+              onClose()
+            }}
+          />
+
+          <Row
+            label={`Unpair from ${peerName}`}
+            note="You will need to swap pairing codes again to reconnect."
+            danger={confirming === 'unpair'}
+            actionLabel={confirming === 'unpair' ? 'Yes, unpair' : 'Unpair'}
+            onAction={async () => {
+              if (confirming !== 'unpair') return setConfirming('unpair')
+              await onUnpair()
+              onClose()
+            }}
+          />
+        </div>
+
+        <button
+          type="button"
+          onClick={onClose}
+          className="mt-5 w-full rounded-lg border border-hull-700 px-4 py-2.5 text-sm text-hull-300 transition-colors hover:border-hull-600 hover:text-hull-100"
+        >
+          Done
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function Row({
+  label,
+  note,
+  danger,
+  actionLabel,
+  onAction,
+}: {
+  label: string
+  note: string
+  danger: boolean
+  actionLabel: string
+  onAction(): Promise<void>
+}) {
+  return (
+    <div className="flex items-start gap-4 border-b border-hull-850 py-3.5 last:border-0">
+      <div className="min-w-0 flex-1">
+        <p className="text-sm text-hull-100">{label}</p>
+        <p className="mt-0.5 text-xs leading-relaxed text-hull-500">{note}</p>
+      </div>
+      <button
+        type="button"
+        onClick={() => void onAction()}
+        className={[
+          'shrink-0 rounded-md border px-2.5 py-1 text-xs transition-colors',
+          danger
+            ? 'border-hull-400 text-hull-50'
+            : 'border-hull-700 text-hull-300 hover:border-hull-600 hover:text-hull-100',
+        ].join(' ')}
+      >
+        {actionLabel}
+      </button>
+    </div>
+  )
+}

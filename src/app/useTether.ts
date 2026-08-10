@@ -6,6 +6,7 @@ import {
   fingerprint,
   type DeviceKeys,
 } from '../crypto/pairing'
+import { signInAvailable, watchAccount, type Account } from '../identity/account'
 import { decodeInvite, encodeInvite } from '../identity/invite'
 import {
   forgetPeer,
@@ -57,6 +58,9 @@ export interface TetherApi {
   safetyCode: string[] | null
   messages: Message[]
   busy: boolean
+  /** The signed-in Google account, when sign-in is configured and used. */
+  account: Account | null
+  signInAvailable: boolean
 
   /** Live progress by message id, 0 to 1, for transfers still moving. */
   transfers: Record<string, number>
@@ -105,6 +109,7 @@ export function useTether(): TetherApi {
   const [messages, setMessages] = useState<Message[]>([])
   const [busy, setBusy] = useState(false)
   const [transfers, setTransfers] = useState<Record<string, number>>({})
+  const [account, setAccount] = useState<Account | null>(null)
 
   /** Held while the safety code is on screen, before the pairing is committed. */
   const [candidate, setCandidate] = useState<{
@@ -132,6 +137,8 @@ export function useTether(): TetherApi {
   const clearProgress = useCallback((id: string) => {
     setTransfers(({ [id]: _done, ...rest }) => rest)
   }, [])
+
+  useEffect(() => watchAccount(setAccount), [])
 
   // Load identity and any existing pairing once, on open.
   useEffect(() => {
@@ -432,6 +439,8 @@ export function useTether(): TetherApi {
     safetyCode: candidate?.safetyCode ?? null,
     messages,
     busy,
+    account,
+    signInAvailable,
     transfers,
     adoptOfflineLink,
     beginPairing,

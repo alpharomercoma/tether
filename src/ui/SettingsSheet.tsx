@@ -1,7 +1,11 @@
 import { useState } from 'react'
 
+import { signIn, signOut, type Account } from '../identity/account'
+
 export interface SettingsSheetProps {
   peerName: string
+  account: Account | null
+  signInAvailable: boolean
   onClose(): void
   onClearHistory(): Promise<void>
   onUnpair(): Promise<void>
@@ -9,6 +13,8 @@ export interface SettingsSheetProps {
 
 export function SettingsSheet({
   peerName,
+  account,
+  signInAvailable,
   onClose,
   onClearHistory,
   onUnpair,
@@ -28,6 +34,8 @@ export function SettingsSheet({
         <h2 id="settings-title" className="text-sm font-medium text-hull-50">
           Settings
         </h2>
+
+        {signInAvailable && <AccountRow account={account} />}
 
         <div className="mt-4 space-y-1">
           <Row
@@ -66,6 +74,63 @@ export function SettingsSheet({
           Done
         </button>
       </div>
+    </div>
+  )
+}
+
+/**
+ * Sign-in is presented for what it is. Saying "signed in securely" here would be a
+ * lie: with no backend to verify the token against, this only supplies a name.
+ */
+function AccountRow({ account }: { account: Account | null }) {
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
+
+  const run = async (action: () => Promise<void>) => {
+    setBusy(true)
+    setProblem(null)
+    try {
+      await action()
+    } catch {
+      setProblem('That did not go through. You can keep using Tether either way.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="mt-4 rounded-lg border border-hull-800 p-3.5">
+      <div className="flex items-center gap-3">
+        {account?.photoUrl ? (
+          <img src={account.photoUrl} alt="" className="h-8 w-8 shrink-0 rounded-full" />
+        ) : (
+          <div className="h-8 w-8 shrink-0 rounded-full bg-hull-800" />
+        )}
+
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm text-hull-100">{account?.name ?? 'Not signed in'}</p>
+          <p className="truncate text-xs text-hull-500">
+            {account?.email ?? 'Optional — only sets your name and picture'}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void run(account ? signOut : signIn)}
+          className="shrink-0 rounded-md border border-hull-700 px-2.5 py-1 text-xs text-hull-300 transition-colors hover:border-hull-600 hover:text-hull-100 disabled:opacity-40"
+        >
+          {account ? 'Sign out' : 'Sign in'}
+        </button>
+      </div>
+
+      <p className="mt-2.5 text-xs leading-relaxed text-hull-500">
+        Signing in does not secure anything. Tether has no server to check a Google
+        account against — what protects your devices is the pairing and the emoji you
+        matched.
+      </p>
+
+      {problem && <p className="mt-2 text-xs text-hull-400">{problem}</p>}
     </div>
   )
 }

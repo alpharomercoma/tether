@@ -150,6 +150,45 @@ describe('sendFile and receiveFiles', () => {
     )
   })
 
+  test('an unsaved file never reaches the disk-backed sink', async () => {
+    const link = createLinkPair()
+    const arrived: ReceivedFile[] = []
+    const sinkChoices: boolean[] = []
+
+    receiveFiles(link.b, {
+      createSink: async file => {
+        // The receiver decides where bytes land, so it has to learn "do not save" from
+        // the frame before the first slice arrives — too late once they are on disk.
+        sinkChoices.push(file.ephemeral)
+        return createMemorySink()
+      },
+      onComplete: file => arrived.push(file),
+    })
+    link.connect()
+
+    const bytes = new TextEncoder().encode('hunter2')
+    await sendFile(link.a, {
+      stream: streamOf(bytes),
+      size: bytes.length,
+      name: 'secret.txt',
+      mimeType: 'text/plain',
+      mode: 'raw',
+      ephemeral: true,
+    })
+    await until(() => arrived.length > 0)
+
+    expect(sinkChoices).toEqual([true])
+    expect(arrived[0].ephemeral).toBe(true)
+    expect(arrived[0].storedName).toBeUndefined()
+    expect(Array.from(await bytesOf(arrived[0]))).toEqual(Array.from(bytes))
+  })
+
+  test('an ordinary file is still marked as one to save', async () => {
+    const { arrived } = await transfer(new TextEncoder().encode('keep me'))
+
+    expect(arrived[0].ephemeral).toBe(false)
+  })
+
   test('refuses to send when the link is down', async () => {
     const link = createLinkPair()
     const bytes = new TextEncoder().encode('nowhere to go')

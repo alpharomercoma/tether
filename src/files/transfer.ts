@@ -27,7 +27,16 @@ const CHANNEL: Channel = 'file'
 const SLICE_BYTES = 128 * 1024
 
 type Frame =
-  | { t: 'begin'; id: string; name: string; mimeType: string; size: number; mode: SendMode }
+  | {
+      t: 'begin'
+      id: string
+      name: string
+      mimeType: string
+      size: number
+      mode: SendMode
+      /** Receiver must keep this one out of disk storage entirely. */
+      ephemeral?: boolean
+    }
   | { t: 'slice'; id: string }
   | { t: 'end'; id: string }
 
@@ -38,7 +47,24 @@ export interface OutgoingFile {
   name: string
   mimeType: string
   mode: SendMode
+  /** Ask the far end to hold this in memory rather than write it to storage. */
+  ephemeral?: boolean
+  /**
+   * Identifies the transfer on both sides. Callers pass the id of the message that
+   * describes the file, so the receiver can match bytes to message exactly instead of
+   * guessing by filename — which two files of the same name defeat.
+   */
+  transferId?: string
 }
+
+/**
+ * The largest file that may be sent unsaved.
+ *
+ * An unsaved file cannot stream to disk — the whole point is that it never lands there —
+ * so the receiver holds it in memory. Past this size that is a way to crash a phone, so
+ * the option is withheld rather than offered and then failing.
+ */
+export const EPHEMERAL_FILE_LIMIT = 128 * 1024 * 1024
 
 export interface ReceivedFile {
   id: string
@@ -47,10 +73,17 @@ export interface ReceivedFile {
   blob: Blob
   /** Set when the file was written somewhere it can be re-opened after a reload. */
   storedName?: string
+  /** True when it was never written to storage and lives only in this session. */
+  ephemeral?: boolean
 }
 
 export interface ReceiveOptions {
-  createSink(file: { name: string; mimeType: string }): Promise<Sink>
+  createSink(file: {
+    name: string
+    mimeType: string
+    /** When true the sink must not write to disk. */
+    ephemeral: boolean
+  }): Promise<Sink>
   onComplete(file: ReceivedFile): void
   onProgress?(fraction: number, file: { id: string; name: string; size: number }): void
   onError?(error: Error, file: { id: string; name: string }): void
@@ -68,7 +101,7 @@ export async function sendFile(
     throw new Error('cannot send: the other device is not connected')
   }
 
-  const id = crypto.randomUUID()
+  const id = file.transferId ?? crypto.randomUUID()
   const meta = (frame: Frame): Meta => frame as unknown as Meta
 
   await link.send(CHANNEL, EMPTY, {
@@ -79,6 +112,7 @@ export async function sendFile(
       mimeType: file.mimeType,
       size: file.size,
       mode: file.mode,
+      ephemeral: file.ephemeral ?? false,
     }),
   })
 
@@ -139,6 +173,7 @@ export function receiveFiles(link: Link, options: ReceiveOptions): () => void {
         const sink = await options.createSink({
           name: frame.name,
           mimeType: frame.mimeType,
+          ephemeral: frame.ephemeral ?? false,
         })
 
         // Slices go in one end and land in the sink as they arrive, unpacked on the
@@ -192,6 +227,7 @@ export function receiveFiles(link: Link, options: ReceiveOptions): () => void {
           mimeType: transfer.frame.mimeType,
           blob: await transfer.sink.finish(),
           storedName: transfer.sink.storedName,
+          ephemeral: transfer.frame.ephemeral ?? false,
         })
       } catch (error) {
         await transfer.sink.abort()

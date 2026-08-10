@@ -17,7 +17,7 @@ import {
   type PairedPeer,
 } from '../identity/store'
 import { reencodeImage, type SendMode } from '../files/compress'
-import { createOpfsSink } from '../files/sink'
+import { createMemorySink, createOpfsSink } from '../files/sink'
 import { receiveFiles, sendFile } from '../files/transfer'
 import { openHistory, type Message } from '../store/history'
 import { startSync } from '../store/sync'
@@ -60,6 +60,8 @@ export interface TetherApi {
   /** Set once a pairing is derived and awaiting the safety-code check. */
   safetyCode: string[] | null
   messages: Message[]
+  /** Bytes of not-saved files received this session, by message id. */
+  ephemeralBlobs: Map<string, Blob>
   busy: boolean
 
   /** Live progress by message id, 0 to 1, for transfers still moving. */
@@ -73,10 +75,12 @@ export interface TetherApi {
   beginPairing(inviteText: string): Promise<void>
   confirmPairing(): Promise<void>
   cancelPairing(): void
-  sendText(body: string): Promise<void>
+  sendText(body: string, options?: { save?: boolean }): Promise<void>
   /** Reads this device's clipboard and sends it across. */
-  sendClip(): Promise<void>
-  send(file: File, mode: SendMode): Promise<void>
+  sendClip(options?: { save?: boolean }): Promise<void>
+  send(file: File, mode: SendMode, options?: { save?: boolean }): Promise<void>
+  /** Drops one not-saved message from this session immediately. */
+  forget(id: string): void
   unpair(): Promise<void>
   clearHistory(): Promise<void>
 }
@@ -109,6 +113,13 @@ export function useTether(): TetherApi {
   const [messages, setMessages] = useState<Message[]>([])
   const [busy, setBusy] = useState(false)
   const [transfers, setTransfers] = useState<Record<string, number>>({})
+  /**
+   * Messages the user asked not to keep. They live here and nowhere else — not in
+   * IndexedDB, not in the reconciliation log — so closing the tab is what ends them.
+   */
+  const [session, setSession] = useState<Message[]>([])
+  /** Bytes of not-saved files, held only for as long as this session lasts. */
+  const [ephemeralBlobs, setEphemeralBlobs] = useState(new Map<string, Blob>())
 
   /** Held while the safety code is on screen, before the pairing is committed. */
   const [candidate, setCandidate] = useState<{
@@ -193,6 +204,12 @@ export function useTether(): TetherApi {
         void (async () => {
           const incoming = parseMessage(decode(data))
           if (!incoming) return
+
+          if (incoming.ephemeral) {
+            setSession(current => [...current, incoming])
+            return
+          }
+
           await history.append(incoming)
           await refreshMessages()
         })()
@@ -215,14 +232,24 @@ export function useTether(): TetherApi {
       })
 
       stopReceiving = receiveFiles(live, {
-        createSink: file => createOpfsSink(file.name),
+        createSink: async file =>
+          // The choice has to happen here, before the first slice lands: an unsaved
+          // file must never be written out and then tidied up afterwards.
+          file.ephemeral ? createMemorySink() : createOpfsSink(file.name),
         onProgress: (fraction, file) => setProgress(file.id, fraction),
         onComplete: async received => {
           clearProgress(received.id)
-          // The sender's message describes the file; this fills in where the bytes
-          // actually landed so it can be re-opened after a reload.
+
+          // The transfer id is the id of the message describing the file, so bytes and
+          // message match exactly rather than by filename — two files called the same
+          // thing used to be indistinguishable here.
+          if (received.ephemeral) {
+            setEphemeralBlobs(current => new Map(current).set(received.id, received.blob))
+            return
+          }
+
           const existing = (await history.recent(HISTORY_WINDOW)).find(
-            message => message.kind === 'file' && message.body === received.name,
+            message => message.id === received.id,
           )
           if (existing?.file) {
             await history.append({
@@ -341,9 +368,31 @@ export function useTether(): TetherApi {
   }, [])
 
   const write = useCallback(
-    async (kind: 'text' | 'clip', body: string) => {
+    async (kind: 'text' | 'clip', body: string, save = true) => {
       const text = kind === 'clip' ? body : body.trim()
       if (!text || !selfId) return
+
+      if (!save) {
+        // Nothing to store and nothing to reconcile, so this only works live — there
+        // is nowhere to hold it until the other device comes back.
+        if (link.current?.state !== 'connected') {
+          throw new Error('Connect to the other device before sending something unsaved.')
+        }
+
+        const fleeting: Message = {
+          id: `once:${crypto.randomUUID()}`,
+          deviceId: selfId,
+          counter: 0,
+          kind,
+          body: text,
+          sentAt: Date.now(),
+          ephemeral: true,
+        }
+
+        setSession(current => [...current, fleeting])
+        await link.current.send('chat', encode(JSON.stringify(fleeting)))
+        return
+      }
 
       const counter = await history.nextCounter(selfId)
       const message: Message = {
@@ -370,22 +419,28 @@ export function useTether(): TetherApi {
     [history, refreshMessages, selfId],
   )
 
-  const sendText = useCallback((body: string) => write('text', body), [write])
+  const sendText = useCallback(
+    (body: string, { save = true } = {}) => write('text', body, save),
+    [write],
+  )
 
-  const sendClip = useCallback(async () => {
-    let text: string
-    try {
-      text = await navigator.clipboard.readText()
-    } catch {
-      throw new Error('This browser will not let the page read the clipboard.')
-    }
+  const sendClip = useCallback(
+    async ({ save = true } = {}) => {
+      let text: string
+      try {
+        text = await navigator.clipboard.readText()
+      } catch {
+        throw new Error('This browser will not let the page read the clipboard.')
+      }
 
-    if (!text) throw new Error('The clipboard is empty.')
-    await write('clip', text)
-  }, [write])
+      if (!text) throw new Error('The clipboard is empty.')
+      await write('clip', text, save)
+    },
+    [write],
+  )
 
   const send = useCallback(
-    async (file: File, mode: SendMode) => {
+    async (file: File, mode: SendMode, { save = true } = {}) => {
       if (!selfId) return
       if (link.current?.state !== 'connected') {
         throw new Error('Connect to the other device before sending a file.')
@@ -395,19 +450,24 @@ export function useTether(): TetherApi {
       // the sender is the size that actually goes over the wire.
       const payload = mode === 'lossy' ? await reencodeImage(file, { quality: 0.7 }) : file
 
-      const counter = await history.nextCounter(selfId)
+      const counter = save ? await history.nextCounter(selfId) : 0
       const message: Message = {
-        id: `${selfId}:${counter}`,
+        id: save ? `${selfId}:${counter}` : `once:${crypto.randomUUID()}`,
         deviceId: selfId,
         counter,
         kind: 'file',
         body: file.name,
         sentAt: Date.now(),
+        ephemeral: !save,
         file: { size: payload.size, mimeType: payload.type || 'application/octet-stream' },
       }
 
-      await history.append(message)
-      await refreshMessages()
+      if (save) {
+        await history.append(message)
+        await refreshMessages()
+      } else {
+        setSession(current => [...current, message])
+      }
       await link.current.send('chat', encode(JSON.stringify(message)))
 
       setBusy(true)
@@ -420,6 +480,9 @@ export function useTether(): TetherApi {
             name: file.name,
             mimeType: message.file!.mimeType,
             mode,
+            ephemeral: !save,
+            // Matching bytes to message by id rather than filename.
+            transferId: message.id,
           },
           fraction => setProgress(message.id, fraction),
         )
@@ -450,6 +513,15 @@ export function useTether(): TetherApi {
     [publicKey],
   )
 
+  const forget = useCallback((id: string) => {
+    setSession(current => current.filter(message => message.id !== id))
+    setEphemeralBlobs(current => {
+      const next = new Map(current)
+      next.delete(id)
+      return next
+    })
+  }, [])
+
   const unpair = useCallback(async () => {
     if (peer) await forgetPeer(peer.id)
     setPeer(null)
@@ -461,6 +533,16 @@ export function useTether(): TetherApi {
     await history.clearAll()
     await refreshMessages()
   }, [history, refreshMessages])
+
+  /**
+   * What the chat shows: the stored log plus anything unsaved from this session,
+   * in the order it happened. The two are kept apart everywhere else precisely so the
+   * unsaved ones cannot leak into storage or reconciliation.
+   */
+  const timeline = useMemo(
+    () => [...messages, ...session].sort((a, b) => a.sentAt - b.sentAt),
+    [messages, session],
+  )
 
   return {
     phase,
@@ -476,7 +558,8 @@ export function useTether(): TetherApi {
     rtt,
     lastSeenAt,
     safetyCode: candidate?.safetyCode ?? null,
-    messages,
+    messages: timeline,
+    ephemeralBlobs,
     busy,
     transfers,
     adoptOfflineLink,
@@ -486,6 +569,7 @@ export function useTether(): TetherApi {
     sendText,
     sendClip,
     send,
+    forget,
     unpair,
     clearHistory,
   }

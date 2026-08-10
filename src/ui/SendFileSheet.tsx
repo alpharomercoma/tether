@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { chooseMode, type SendMode } from '../files/compress'
+import { EPHEMERAL_FILE_LIMIT } from '../files/transfer'
 
 export interface SendFileSheetProps {
   file: File
-  onSend(mode: SendMode): Promise<void>
+  onSend(mode: SendMode, options: { save: boolean }): Promise<void>
   onCancel(): void
 }
 
@@ -22,6 +23,8 @@ const NOTE: Record<SendMode, string> = {
 export function SendFileSheet({ file, onSend, onCancel }: SendFileSheetProps) {
   const modes = chooseMode(file.type)
   const [mode, setMode] = useState<SendMode>('raw')
+  const [unsaved, setUnsaved] = useState(false)
+  const canGoUnsaved = file.size <= EPHEMERAL_FILE_LIMIT
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -29,7 +32,7 @@ export function SendFileSheet({ file, onSend, onCancel }: SendFileSheetProps) {
     setSending(true)
     setError(null)
     try {
-      await onSend(mode)
+      await onSend(mode, { save: !unsaved })
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'That file did not send.')
       setSending(false)
@@ -80,6 +83,30 @@ export function SendFileSheet({ file, onSend, onCancel }: SendFileSheetProps) {
             </label>
           ))}
         </fieldset>
+
+        <label
+          className={[
+            'mt-3 flex items-start gap-3 rounded-lg border p-3 transition-colors',
+            canGoUnsaved ? 'cursor-pointer border-hull-800' : 'border-hull-850 opacity-50',
+            unsaved ? 'border-dashed border-hull-400' : '',
+          ].join(' ')}
+        >
+          <input
+            type="checkbox"
+            checked={unsaved}
+            disabled={!canGoUnsaved}
+            onChange={event => setUnsaved(event.target.checked)}
+            className="mt-0.5 accent-hull-100"
+          />
+          <span className="min-w-0">
+            <span className="block text-sm text-hull-100">Don't save it</span>
+            <span className="mt-0.5 block text-xs leading-relaxed text-hull-500">
+              {canGoUnsaved
+                ? 'Held in memory on both devices and gone when Tether closes. It is never written to storage.'
+                : `Only for files under ${Math.round(EPHEMERAL_FILE_LIMIT / 1024 / 1024)} MB — an unsaved file has to be held in memory rather than streamed to disk.`}
+            </span>
+          </span>
+        </label>
 
         {error && (
           <p role="alert" className="mt-3 text-sm text-hull-100">

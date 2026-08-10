@@ -8,9 +8,19 @@ export interface MessageListProps {
   selfId: string
   /** Live transfer progress by message id. */
   transfers: Record<string, number>
+  /** Bytes of not-saved files received this session, by message id. */
+  ephemeralBlobs: Map<string, Blob>
+  /** Drops a not-saved message from the screen now rather than at close. */
+  onForget(id: string): void
 }
 
-export function MessageList({ messages, selfId, transfers }: MessageListProps) {
+export function MessageList({
+  messages,
+  selfId,
+  transfers,
+  ephemeralBlobs,
+  onForget,
+}: MessageListProps) {
   const bottom = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -40,6 +50,8 @@ export function MessageList({ messages, selfId, transfers }: MessageListProps) {
             // at the end of a run, or before a gap in the conversation.
             showTime={!continues(message, messages[index + 1])}
             progress={transfers[message.id]}
+            ephemeralBlob={ephemeralBlobs.get(message.id)}
+            onForget={onForget}
           />
         ))}
       </ol>
@@ -65,12 +77,16 @@ function Bubble({
   grouped,
   showTime,
   progress,
+  ephemeralBlob,
+  onForget,
 }: {
   message: Message
   mine: boolean
   grouped: boolean
   showTime: boolean
   progress?: number
+  ephemeralBlob?: Blob
+  onForget(id: string): void
 }) {
   return (
     <li
@@ -81,20 +97,42 @@ function Bubble({
       ].join(' ')}
     >
       {message.kind === 'file' ? (
-        <FileBubble message={message} mine={mine} progress={progress} />
+        <FileBubble
+          message={message}
+          mine={mine}
+          progress={progress}
+          ephemeralBlob={ephemeralBlob}
+        />
       ) : message.kind === 'clip' ? (
         <ClipBubble message={message} mine={mine} />
       ) : (
         <div
           className={[
             'rounded-2xl px-3.5 py-2 text-[15px] leading-snug wrap-anywhere',
-            mine
-              ? 'bg-hull-700 text-hull-50'
-              : 'border border-hull-800 bg-hull-900 text-hull-100',
+            // Dashed says impermanent without spending colour, which belongs to link
+            // state alone.
+            message.ephemeral
+              ? 'border border-dashed border-hull-400 bg-hull-900 text-hull-50'
+              : mine
+                ? 'bg-hull-700 text-hull-50'
+                : 'border border-hull-800 bg-hull-900 text-hull-100',
           ].join(' ')}
         >
           {message.body}
         </div>
+      )}
+
+      {message.ephemeral && (
+        <p className="mt-1 flex items-center gap-2 px-1 text-[10px] text-hull-500">
+          Not saved
+          <button
+            type="button"
+            onClick={() => onForget(message.id)}
+            className="underline underline-offset-2 transition-colors hover:text-hull-100"
+          >
+            Clear now
+          </button>
+        </p>
       )}
       {showTime && (
         <time

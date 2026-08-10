@@ -32,6 +32,8 @@ export function ChatScreen({ tether, selfId }: ChatScreenProps) {
         messages={tether.messages}
         selfId={selfId}
         transfers={tether.transfers}
+        ephemeralBlobs={tether.ephemeralBlobs}
+        onForget={tether.forget}
       />
 
       {tether.linkState !== 'connected' && (
@@ -52,8 +54,8 @@ export function ChatScreen({ tether, selfId }: ChatScreenProps) {
         <SendFileSheet
           file={attached}
           onCancel={() => setAttached(null)}
-          onSend={async mode => {
-            await tether.send(attached, mode)
+          onSend={async (mode, options) => {
+            await tether.send(attached, mode, options)
             setAttached(null)
           }}
         />

@@ -8,17 +8,19 @@ export interface FileBubbleProps {
   mine: boolean
   /** 0 to 1 while the transfer is moving, undefined when it is not. */
   progress?: number
+  /** Set for a received file that was never written to disk. */
+  ephemeralBlob?: Blob
 }
 
-export function FileBubble({ message, mine, progress }: FileBubbleProps) {
+export function FileBubble({ message, mine, progress, ephemeralBlob }: FileBubbleProps) {
   const [problem, setProblem] = useState<string | null>(null)
   const details = message.file
   const moving = progress !== undefined && progress < 1
 
   const save = async () => {
-    if (!details?.storedName) return
-
-    const file = await openReceived(details.storedName)
+    // An unsaved file was never written out, so its bytes are only here in memory.
+    const file =
+      ephemeralBlob ?? (details?.storedName && (await openReceived(details.storedName)))
     if (!file) {
       // Origin storage can be evicted by the browser. Say so plainly rather than
       // handing over a download that silently produces nothing.
@@ -34,13 +36,17 @@ export function FileBubble({ message, mine, progress }: FileBubbleProps) {
     URL.revokeObjectURL(url)
   }
 
-  const savable = !mine && !!details?.storedName && !moving
+  const savable = !mine && !moving && (!!ephemeralBlob || !!details?.storedName)
 
   return (
     <div
       className={[
         'w-64 max-w-full rounded-2xl px-3.5 py-3',
-        mine ? 'bg-hull-700' : 'border border-hull-800 bg-hull-900',
+        message.ephemeral
+          ? 'border border-dashed border-hull-400 bg-hull-900'
+          : mine
+            ? 'bg-hull-700'
+            : 'border border-hull-800 bg-hull-900',
       ].join(' ')}
     >
       <div className="flex items-start gap-2.5">

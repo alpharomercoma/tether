@@ -57,7 +57,11 @@ const pwa = await solo.evaluate(async () => {
   return {
     scope: registration.scope,
     entries,
-    manifest: { name: manifest.name, start_url: manifest.start_url, icons: manifest.icons.length },
+    manifest: {
+      name: manifest.name,
+      start_url: manifest.start_url,
+      icons: manifest.icons.length,
+    },
   }
 })
 console.log(`  ✓ service worker active at ${pwa.scope}, ${pwa.entries} files precached`)
@@ -94,7 +98,8 @@ await phone.fill('textarea#peer-code', macCode)
 await mac.getByRole('button', { name: 'Pair with this code' }).click()
 await phone.getByRole('button', { name: 'Pair with this code' }).click()
 
-const safety = page => page.locator('p[aria-label^="Safety code"]').getAttribute('aria-label')
+const safety = page =>
+  page.locator('p[aria-label^="Safety code"]').getAttribute('aria-label')
 const [macSafety, phoneSafety] = [await safety(mac), await safety(phone)]
 if (macSafety !== phoneSafety) fail('safety codes differ')
 else console.log(`  ✓ safety codes match — ${macSafety}`)
@@ -124,12 +129,19 @@ await mac.locator('input[type=file]').setInputFiles({
 const sheet = mac.getByRole('dialog')
 await sheet.getByRole('radio', { name: /Original/ }).check()
 await sheet.getByRole('button', { name: 'Send', exact: true }).click()
-await phone.getByRole('button', { name: 'Save' }).waitFor({ state: 'visible', timeout: 90_000 })
+await phone
+  .getByRole('button', { name: 'Save' })
+  .waitFor({ state: 'visible', timeout: 90_000 })
 
 const received = await phone.evaluate(async () => {
-  const incoming = await (await navigator.storage.getDirectory()).getDirectoryHandle('incoming')
+  const incoming = await (
+    await navigator.storage.getDirectory()
+  ).getDirectoryHandle('incoming')
   for await (const [, handle] of incoming.entries()) {
-    const digest = await crypto.subtle.digest('SHA-256', await (await handle.getFile()).arrayBuffer())
+    const digest = await crypto.subtle.digest(
+      'SHA-256',
+      await (await handle.getFile()).arrayBuffer(),
+    )
     return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('')
   }
   return null

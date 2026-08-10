@@ -21,6 +21,7 @@ SHA-256 on both ends.
   change it.
 - **Files**, either way, with progress and a choice of how to send them.
 - **Clipboard**, one tap each way. Pasting a screenshot into the composer sends the image.
+- **Send without saving**, for passwords and one-time codes — see below.
 - **Light and dark**, following your device by default and overridable in Settings.
 
 ## How it connects
@@ -38,6 +39,26 @@ out-of-band exchange of connection details first. Tether does that two ways:
 
 Once connected the peer connection is direct. On one LAN that means host to host at local
 speed, with no relay in the middle.
+
+## Sending something you don't want kept
+
+Anything can be sent unsaved: text, clipboard, or a file. Arm the toggle beside the
+composer and the next message is never written to storage on either device, never
+included in reconciliation, and gone when you close Tether.
+
+It arms for one message and disarms itself. A mode that stays on fails in the direction
+that actually hurts — believing a message is unsaved when it is not puts a password in
+permanent storage on two devices. Losing a note to the opposite mistake is merely
+annoying, so the risk is spent there.
+
+Two honest limits. An unsaved message has nowhere to wait, so it only sends while both
+devices are connected — unlike ordinary text, which is kept locally and catches up later.
+And unsaved files are held in memory rather than streamed to disk, so the option is
+withheld above 128 MB rather than offered and then crashing the tab.
+
+What this does _not_ claim: that the screen was not photographed, that the operating
+system did not cache the pixels, or that the text is not sitting in a memory dump. It
+means one thing precisely — nothing is written down.
 
 ## Security
 

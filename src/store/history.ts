@@ -24,6 +24,11 @@ export interface Message {
   /** Text content, or the file name for a `file` message. */
   body: string
   sentAt: number
+  /**
+   * Marks a message the user asked not to keep. Storage refuses these outright, so the
+   * promise holds even if a call site forgets to check — see {@link History.append}.
+   */
+  ephemeral?: boolean
   /** Present on `file` messages. */
   file?: {
     size: number
@@ -45,7 +50,11 @@ interface HistoryDB extends DBSchema {
 }
 
 export interface History {
-  /** Stores a message. Writing the same id twice is a no-op, which backfill relies on. */
+  /**
+   * Stores a message. Writing the same id twice is a no-op, which backfill relies on.
+   * A message marked `ephemeral` is dropped rather than written — that is what makes
+   * "not saved" a property of the store rather than a rule call sites must remember.
+   */
   append(message: Message): Promise<void>
   /** The newest `limit` messages, oldest first so the UI can render top-down. */
   recent(limit: number): Promise<Message[]>
@@ -80,6 +89,12 @@ export function openHistory(name: string = HISTORY_DB_NAME): History {
 
   return {
     async append(message) {
+      if (message.ephemeral) {
+        // Reached only by a bug or a peer that ignored the flag. Dropping is fail-safe;
+        // throwing here would let one bad message break a whole backfill batch.
+        console.warn('tether: refused to store a message marked as not saved')
+        return
+      }
       await (await db()).put('messages', message)
     },
 

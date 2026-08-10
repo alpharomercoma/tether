@@ -50,6 +50,22 @@ describe('append and recent', () => {
 
     expect(await history.recent(10)).toHaveLength(1)
   })
+
+  test('refuses to store a message marked as not-saved', async () => {
+    // The guarantee has to be structural. Relying on every call site remembering to
+    // skip the write means one forgotten branch puts a password on disk forever.
+    await history.append({ ...message(MAC, 1, 'a password'), ephemeral: true })
+
+    expect(await history.recent(10)).toEqual([])
+  })
+
+  test('a not-saved message never reaches a peer through backfill', async () => {
+    await history.append({ ...message(MAC, 1, 'a password'), ephemeral: true })
+    await history.append(message(MAC, 2, 'ordinary'))
+
+    expect((await history.since({})).map(m => m.body)).toEqual(['ordinary'])
+    expect(await history.highWaterMarks()).toEqual({ [MAC]: 2 })
+  })
 })
 
 describe('nextCounter', () => {

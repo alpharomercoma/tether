@@ -44,6 +44,7 @@ export function ChatScreen({ tether, selfId }: ChatScreenProps) {
       <Composer
         onSend={tether.sendText}
         onAttach={setAttached}
+        onSendClip={tether.sendClip}
         canAttach={tether.linkState === 'connected'}
       />
 

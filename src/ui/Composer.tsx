@@ -9,12 +9,24 @@ export interface ComposerProps {
    * gated separately rather than greying out the whole composer.
    */
   canAttach: boolean
+  /** Sends this device's clipboard across. */
+  onSendClip(): Promise<void>
 }
 
-export function Composer({ onSend, onAttach, canAttach }: ComposerProps) {
+export function Composer({ onSend, onAttach, onSendClip, canAttach }: ComposerProps) {
   const [draft, setDraft] = useState('')
   const field = useRef<HTMLTextAreaElement>(null)
   const picker = useRef<HTMLInputElement>(null)
+  const [clipError, setClipError] = useState<string | null>(null)
+
+  const sendClip = async () => {
+    setClipError(null)
+    try {
+      await onSendClip()
+    } catch (failure) {
+      setClipError(failure instanceof Error ? failure.message : 'Could not read the clipboard.')
+    }
+  }
 
   const send = async () => {
     const body = draft.trim()
@@ -41,6 +53,11 @@ export function Composer({ onSend, onAttach, canAttach }: ComposerProps) {
       }}
       className="border-t border-hull-850 bg-hull-950"
     >
+      {clipError && (
+        <p role="alert" className="px-4 pt-2 text-center text-[11px] text-hull-400">
+          {clipError}
+        </p>
+      )}
       <div className="mx-auto flex w-full max-w-2xl items-end gap-2 px-3 py-3">
         <input
           ref={picker}
@@ -70,6 +87,19 @@ export function Composer({ onSend, onAttach, canAttach }: ComposerProps) {
           </svg>
         </button>
 
+        <button
+          type="button"
+          onClick={() => void sendClip()}
+          disabled={!canAttach}
+          aria-label="Send my clipboard"
+          className="mb-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-full border border-hull-800 text-hull-400 transition-colors hover:border-hull-600 hover:text-hull-100 disabled:opacity-30"
+        >
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <rect x="4" y="2" width="8" height="12" rx="1.5" stroke="currentColor" strokeWidth="1.4" />
+            <path d="M6 2h4" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+          </svg>
+        </button>
+
         <textarea
           ref={field}
           value={draft}
@@ -85,6 +115,14 @@ export function Composer({ onSend, onAttach, canAttach }: ComposerProps) {
             if (event.key === 'Enter' && !event.shiftKey && matchMedia('(hover: hover)').matches) {
               event.preventDefault()
               void send()
+            }
+          }}
+          onPaste={event => {
+            // Pasting a screenshot should send the screenshot, not its file name.
+            const file = Array.from(event.clipboardData.files)[0]
+            if (file && canAttach) {
+              event.preventDefault()
+              onAttach(file)
             }
           }}
           placeholder="Message"

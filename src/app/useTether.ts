@@ -63,6 +63,8 @@ export interface TetherApi {
   confirmPairing(): Promise<void>
   cancelPairing(): void
   sendText(body: string): Promise<void>
+  /** Reads this device's clipboard and sends it across. */
+  sendClip(): Promise<void>
   send(file: File, mode: SendMode): Promise<void>
   unpair(): Promise<void>
   clearHistory(): Promise<void>
@@ -279,9 +281,9 @@ export function useTether(): TetherApi {
     setPhase('unpaired')
   }, [])
 
-  const sendText = useCallback(
-    async (body: string) => {
-      const text = body.trim()
+  const write = useCallback(
+    async (kind: 'text' | 'clip', body: string) => {
+      const text = kind === 'clip' ? body : body.trim()
       if (!text || !selfId) return
 
       const counter = await history.nextCounter(selfId)
@@ -289,7 +291,7 @@ export function useTether(): TetherApi {
         id: `${selfId}:${counter}`,
         deviceId: selfId,
         counter,
-        kind: 'text',
+        kind,
         body: text,
         sentAt: Date.now(),
       }
@@ -308,6 +310,20 @@ export function useTether(): TetherApi {
     },
     [history, refreshMessages, selfId],
   )
+
+  const sendText = useCallback((body: string) => write('text', body), [write])
+
+  const sendClip = useCallback(async () => {
+    let text: string
+    try {
+      text = await navigator.clipboard.readText()
+    } catch {
+      throw new Error('This browser will not let the page read the clipboard.')
+    }
+
+    if (!text) throw new Error('The clipboard is empty.')
+    await write('clip', text)
+  }, [write])
 
   const send = useCallback(
     async (file: File, mode: SendMode) => {
@@ -386,6 +402,7 @@ export function useTether(): TetherApi {
     confirmPairing,
     cancelPairing,
     sendText,
+    sendClip,
     send,
     unpair,
     clearHistory,

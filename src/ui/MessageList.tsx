@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { ClipBubble } from './ClipBubble'
 import { FileBubble } from './FileBubble'
 import type { Message } from '../store/history'
 
@@ -81,6 +82,8 @@ function Bubble({
     >
       {message.kind === 'file' ? (
         <FileBubble message={message} mine={mine} progress={progress} />
+      ) : message.kind === 'clip' ? (
+        <ClipBubble message={message} mine={mine} />
       ) : (
         <div
           className={[

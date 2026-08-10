@@ -29,3 +29,29 @@ export function encode(text: string): Bytes {
 export function decode(bytes: Bytes): string {
   return decoder.decode(bytes)
 }
+
+/** Joins byte runs end to end. */
+export function concat(...parts: Bytes[]): Bytes {
+  const out = alloc(parts.reduce((n, p) => n + p.length, 0))
+  let offset = 0
+  for (const part of parts) {
+    out.set(part, offset)
+    offset += part.length
+  }
+  return out
+}
+
+/** Base64, for the small payloads that ride inside JSON handshake messages. */
+export function toBase64(bytes: Bytes): string {
+  let binary = ''
+  for (const byte of bytes) binary += String.fromCharCode(byte)
+  return btoa(binary)
+}
+
+/** Reverses {@link toBase64}. Throws if the input is not valid base64. */
+export function fromBase64(text: string): Bytes {
+  const binary = atob(text)
+  const out = alloc(binary.length)
+  for (let i = 0; i < binary.length; i++) out[i] = binary.charCodeAt(i)
+  return out
+}

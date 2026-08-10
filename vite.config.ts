@@ -15,7 +15,9 @@ export default defineConfig({
     // WebRTC and getUserMedia (QR scanning) both require a secure context. localhost is
     // exempt, but the phone reaches the dev server by LAN IP, which is not — so dev has
     // to be HTTPS. The cert is self-signed; accept the warning once on the phone.
-    basicSsl(),
+    // The e2e run opts out: it only ever uses localhost, which is already a secure
+    // context, and headless Chromium would reject the self-signed certificate.
+    ...(process.env.TETHER_NO_TLS === 'true' ? [] : [basicSsl()]),
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg'],

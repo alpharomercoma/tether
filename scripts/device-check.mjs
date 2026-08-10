@@ -13,12 +13,21 @@ const sha256 = data => createHash('sha256').update(data).digest('hex')
 const step = message => console.log(`\n▸ ${message}`)
 
 const phoneBrowser = await chromium.connectOverCDP(CDP)
-const phone = phoneBrowser
+const openTabs = phoneBrowser
   .contexts()
   .flatMap(context => context.pages())
-  .find(page => page.url().startsWith(BASE))
+  .filter(page => page.url().startsWith(BASE))
 
-if (!phone) throw new Error(`no Tether page open on the phone at ${BASE}`)
+if (!openTabs.length) throw new Error(`no Tether page open on the phone at ${BASE}`)
+
+// Repeated runs leave tabs behind, and picking an arbitrary one means testing whichever
+// stale state it happened to be in. Keep the newest and close the rest.
+const phone = openTabs.at(-1)
+for (const stale of openTabs.slice(0, -1)) await stale.close().catch(() => {})
+
+// A background tab on Android is not painted, so every element reports a zero box and
+// Playwright waits forever on something it can see but cannot click.
+await phone.bringToFront()
 
 const macBrowser = await chromium.launch()
 const macContext = await macBrowser.newContext({ ignoreHTTPSErrors: true })
@@ -131,16 +140,39 @@ console.log(`  received ${received.hash}`)
 if (received.hash !== sha256(content)) throw new Error('the file did not arrive intact')
 console.log('  ✓ byte for byte identical')
 
-step('Checking that presence stays honest when the Mac goes away')
-await mac.close()
-for (let waited = 0; waited < 30; waited += 2) {
-  await phone.waitForTimeout(2000)
-  const line = await phone.locator('header p.tabular').innerText()
-  if (!line.includes('direct')) {
-    console.log(`  ✓ phone noticed after about ${waited + 2}s — "${line}"`)
+step('Renaming this Mac and checking the phone picks it up')
+await mac.getByRole('button', { name: 'Settings' }).click()
+await mac.getByLabel('This device').fill("Alpha's MacBook")
+await mac.getByRole('button', { name: 'Rename' }).click()
+await mac.getByRole('button', { name: 'Done' }).click()
+
+let sawRename = false
+for (let waited = 0; waited < 10; waited += 1) {
+  await phone.waitForTimeout(1000)
+  if ((await phone.locator('header').innerText()).includes("Alpha's MacBook")) {
+    sawRename = true
     break
   }
 }
+if (!sawRename) throw new Error('the phone never picked up the new name')
+console.log('  \u2713 phone now shows "Alpha\u2019s MacBook"')
+
+step('Checking that presence stays honest when the Mac goes away')
+await mac.close()
+let noticed = false
+for (let waited = 0; waited < 30; waited += 2) {
+  await phone.waitForTimeout(2000)
+  const line = await phone.locator('header p.tabular').innerText()
+  // Must be the genuinely-disconnected copy. Merely losing the round-trip number
+  // leaves the line reading "connected", which passed this check while the link was
+  // still up and made detection look four times faster than it is.
+  if (/last seen|not connected|looking for/.test(line)) {
+    console.log(`  ✓ phone noticed after about ${waited + 2}s — "${line}"`)
+    noticed = true
+    break
+  }
+}
+if (!noticed) throw new Error('the phone never noticed the Mac had gone')
 
 await macBrowser.close()
 await phoneBrowser.close()

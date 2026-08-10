@@ -1,11 +1,9 @@
 import { useState } from 'react'
 
-import { signIn, signOut, type Account } from '../identity/account'
-
 export interface SettingsSheetProps {
   peerName: string
-  account: Account | null
-  signInAvailable: boolean
+  deviceName: string
+  onRename(name: string): Promise<void>
   onClose(): void
   onClearHistory(): Promise<void>
   onUnpair(): Promise<void>
@@ -13,8 +11,8 @@ export interface SettingsSheetProps {
 
 export function SettingsSheet({
   peerName,
-  account,
-  signInAvailable,
+  deviceName,
+  onRename,
   onClose,
   onClearHistory,
   onUnpair,
@@ -40,7 +38,7 @@ export function SettingsSheet({
           Settings
         </h2>
 
-        {signInAvailable && <AccountRow account={account} />}
+        <DeviceNameRow deviceName={deviceName} onRename={onRename} peerName={peerName} />
 
         <div className="mt-4 space-y-1">
           <Row
@@ -84,59 +82,63 @@ export function SettingsSheet({
 }
 
 /**
- * Sign-in is presented for what it is. Saying "signed in securely" here would be a
- * lie: with no backend to verify the token against, this only supplies a name.
+ * What the other device calls this one.
+ *
+ * This replaces what a Google account would have supplied, and does it better: the
+ * name you pick is more useful than the one on your Google profile, and it costs no
+ * dependency, no project to keep alive, and no sign-in that secures nothing.
  */
-function AccountRow({ account }: { account: Account | null }) {
-  const [busy, setBusy] = useState(false)
-  const [problem, setProblem] = useState<string | null>(null)
+function DeviceNameRow({
+  deviceName,
+  peerName,
+  onRename,
+}: {
+  deviceName: string
+  peerName: string
+  onRename(name: string): Promise<void>
+}) {
+  const [draft, setDraft] = useState(deviceName)
+  const [saved, setSaved] = useState(false)
 
-  const run = async (action: () => Promise<void>) => {
-    setBusy(true)
-    setProblem(null)
-    try {
-      await action()
-    } catch {
-      setProblem('That did not go through. You can keep using Tether either way.')
-    } finally {
-      setBusy(false)
-    }
+  const changed = draft.trim() !== deviceName && draft.trim().length > 0
+
+  const save = async () => {
+    if (!changed) return
+    await onRename(draft)
+    setSaved(true)
+    setTimeout(() => setSaved(false), 2000)
   }
 
   return (
     <div className="mt-4 rounded-lg border border-hull-800 p-3.5">
-      <div className="flex items-center gap-3">
-        {account?.photoUrl ? (
-          <img src={account.photoUrl} alt="" className="h-8 w-8 shrink-0 rounded-full" />
-        ) : (
-          <div className="h-8 w-8 shrink-0 rounded-full bg-hull-800" />
-        )}
+      <label htmlFor="device-name" className="block text-sm text-hull-100">
+        This device
+      </label>
 
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm text-hull-100">
-            {account?.name ?? 'Not signed in'}
-          </p>
-          <p className="truncate text-xs text-hull-500">
-            {account?.email ?? 'Optional — only sets your name and picture'}
-          </p>
-        </div>
-
+      <div className="mt-2 flex gap-2">
+        <input
+          id="device-name"
+          value={draft}
+          maxLength={40}
+          onChange={event => setDraft(event.target.value)}
+          onKeyDown={event => {
+            if (event.key === 'Enter') void save()
+          }}
+          className="min-w-0 flex-1 rounded-md border border-hull-800 bg-hull-950 px-2.5 py-1.5 text-sm text-hull-50 outline-none transition-colors focus:border-hull-600"
+        />
         <button
           type="button"
-          disabled={busy}
-          onClick={() => void run(account ? signOut : signIn)}
-          className="shrink-0 rounded-md border border-hull-700 px-2.5 py-1 text-xs text-hull-300 transition-colors hover:border-hull-600 hover:text-hull-100 disabled:opacity-40"
+          onClick={() => void save()}
+          disabled={!changed}
+          className="shrink-0 rounded-md border border-hull-700 px-2.5 py-1 text-xs text-hull-300 transition-colors hover:border-hull-600 hover:text-hull-100 disabled:opacity-30"
         >
-          {account ? 'Sign out' : 'Sign in'}
+          {saved ? 'Saved' : 'Rename'}
         </button>
       </div>
 
-      <p className="mt-2.5 text-xs leading-relaxed text-hull-500">
-        Signing in does not secure anything. Tether has no server to check a Google account
-        against — what protects your devices is the pairing and the emoji you matched.
+      <p className="mt-2 text-xs leading-relaxed text-hull-500">
+        {peerName} sees this name. Renaming tells it straight away if it is connected.
       </p>
-
-      {problem && <p className="mt-2 text-xs text-hull-400">{problem}</p>}
     </div>
   )
 }

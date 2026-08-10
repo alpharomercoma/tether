@@ -13,6 +13,18 @@ function randomBytes(length: number): Uint8Array {
   return out
 }
 
+/**
+ * Waits for a condition instead of sleeping a fixed span. A fixed delay raced the
+ * delivery whenever the whole suite ran at once and the machine was busy.
+ */
+async function until(done: () => boolean, timeoutMs = 5000) {
+  const deadline = Date.now() + timeoutMs
+  while (!done()) {
+    if (Date.now() > deadline) throw new Error('timed out waiting for the transfer')
+    await new Promise(resolve => setTimeout(resolve, 5))
+  }
+}
+
 function streamOf(bytes: Uint8Array): ReadableStream<Uint8Array> {
   return new ReadableStream<Uint8Array>({
     start(controller) {
@@ -51,8 +63,7 @@ async function transfer(
     mode,
   })
 
-  // Let the last chunk cross the in-memory wire.
-  await new Promise(resolve => setTimeout(resolve, 20))
+  await until(() => arrived.length > 0)
   return { arrived, progress }
 }
 
@@ -130,7 +141,7 @@ describe('sendFile and receiveFiles', () => {
       mimeType: 'text/plain',
       mode: 'raw',
     })
-    await new Promise(resolve => setTimeout(resolve, 20))
+    await until(() => arrived.length === 2)
 
     expect(arrived.map(f => f.name)).toEqual(['a.txt', 'b.txt'])
     expect(new TextDecoder().decode(await bytesOf(arrived[0]))).toBe('first file')

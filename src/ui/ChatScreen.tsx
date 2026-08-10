@@ -62,8 +62,8 @@ export function ChatScreen({ tether, selfId }: ChatScreenProps) {
       {settingsOpen && (
         <SettingsSheet
           peerName={peerName}
-          account={tether.account}
-          signInAvailable={tether.signInAvailable}
+          deviceName={tether.deviceName}
+          onRename={tether.renameDevice}
           onClose={() => setSettingsOpen(false)}
           onClearHistory={tether.clearHistory}
           onUnpair={tether.unpair}

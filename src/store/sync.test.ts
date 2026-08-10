@@ -93,6 +93,32 @@ describe('startSync', () => {
     expect(seen.map(m => m.body)).toEqual(['incoming'])
   })
 
+  test('each side learns what the other calls itself', async () => {
+    // Otherwise renaming a device would only ever change the label on that device,
+    // and the peer would keep showing whatever it captured at pairing time.
+    let macHeard: string | undefined
+    let phoneHeard: string | undefined
+
+    const link = createLinkPair()
+    startSync({
+      link: link.a,
+      history: mac,
+      deviceName: 'Alpha MacBook',
+      onPeerName: n => (macHeard = n),
+    })
+    startSync({
+      link: link.b,
+      history: phone,
+      deviceName: 'Poco X8',
+      onPeerName: n => (phoneHeard = n),
+    })
+    link.connect()
+    await settle()
+
+    expect(macHeard).toBe('Poco X8')
+    expect(phoneHeard).toBe('Alpha MacBook')
+  })
+
   test('nothing is exchanged while the link is down', async () => {
     await mac.append(message(MAC, 1, 'stays put'))
 

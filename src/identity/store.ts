@@ -11,7 +11,7 @@ import { generateDeviceKeys, type DeviceKeys } from '../crypto/pairing'
 import type { Bytes } from '../bytes'
 
 export const DB_NAME = 'tether-identity'
-const DB_VERSION = 1
+const DB_VERSION = 2
 
 /** A device this one has paired with, and can reconnect to without scanning again. */
 export interface PairedPeer {
@@ -25,15 +25,22 @@ export interface PairedPeer {
 interface IdentityDB extends DBSchema {
   self: { key: string; value: DeviceKeys }
   peers: { key: string; value: PairedPeer }
+  prefs: { key: string; value: string }
 }
 
 const SELF_KEY = 'device-keys'
+const NAME_KEY = 'device-name'
 
 function connect(): Promise<IDBPDatabase<IdentityDB>> {
   return openDB<IdentityDB>(DB_NAME, DB_VERSION, {
+    // Each store is created only if missing, so a database from an earlier version
+    // upgrades in place rather than losing the keypair it is holding.
     upgrade(db) {
-      db.createObjectStore('self')
-      db.createObjectStore('peers', { keyPath: 'id' })
+      if (!db.objectStoreNames.contains('self')) db.createObjectStore('self')
+      if (!db.objectStoreNames.contains('peers')) {
+        db.createObjectStore('peers', { keyPath: 'id' })
+      }
+      if (!db.objectStoreNames.contains('prefs')) db.createObjectStore('prefs')
     },
   })
 }
@@ -51,6 +58,35 @@ export async function loadOrCreateDeviceKeys(): Promise<DeviceKeys> {
     const fresh = await generateDeviceKeys()
     await db.put('self', fresh, SELF_KEY)
     return fresh
+  } finally {
+    db.close()
+  }
+}
+
+/**
+ * What this device calls itself, as shown on the other one.
+ *
+ * `fallback` is used until a name is chosen — usually a guess from the user agent. The
+ * result is never empty, because the peer has to call this device something.
+ */
+export async function loadDeviceName(fallback: string): Promise<string> {
+  const db = await connect()
+  try {
+    const stored = await db.get('prefs', NAME_KEY)
+    return typeof stored === 'string' && stored ? stored : fallback
+  } finally {
+    db.close()
+  }
+}
+
+/** Renames this device. A blank name is ignored rather than clearing the old one. */
+export async function saveDeviceName(name: string): Promise<void> {
+  const trimmed = name.trim()
+  if (!trimmed) return
+
+  const db = await connect()
+  try {
+    await db.put('prefs', trimmed, NAME_KEY)
   } finally {
     db.close()
   }

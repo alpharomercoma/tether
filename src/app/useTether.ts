@@ -6,13 +6,14 @@ import {
   fingerprint,
   type DeviceKeys,
 } from '../crypto/pairing'
-import { signInAvailable, watchAccount, type Account } from '../identity/account'
 import { decodeInvite, encodeInvite } from '../identity/invite'
 import {
   forgetPeer,
   listPeers,
+  loadDeviceName,
   loadOrCreateDeviceKeys,
   rememberPeer,
+  saveDeviceName,
   type PairedPeer,
 } from '../identity/store'
 import { reencodeImage, type SendMode } from '../files/compress'
@@ -46,6 +47,8 @@ export interface TetherApi {
   /** This device's own invite, to show to the other device. */
   invite: string
   deviceName: string
+  /** Renames this device, and tells the paired one. */
+  renameDevice(name: string): Promise<void>
   peer: PairedPeer | null
   /** Name of the peer being paired with, or already paired. */
   peerName: string
@@ -58,9 +61,6 @@ export interface TetherApi {
   safetyCode: string[] | null
   messages: Message[]
   busy: boolean
-  /** The signed-in Google account, when sign-in is configured and used. */
-  account: Account | null
-  signInAvailable: boolean
 
   /** Live progress by message id, 0 to 1, for transfers still moving. */
   transfers: Record<string, number>
@@ -109,7 +109,6 @@ export function useTether(): TetherApi {
   const [messages, setMessages] = useState<Message[]>([])
   const [busy, setBusy] = useState(false)
   const [transfers, setTransfers] = useState<Record<string, number>>({})
-  const [account, setAccount] = useState<Account | null>(null)
 
   /** Held while the safety code is on screen, before the pairing is committed. */
   const [candidate, setCandidate] = useState<{
@@ -124,7 +123,10 @@ export function useTether(): TetherApi {
 
   const history = useMemo(() => openHistory(), [])
   const link = useRef<Link | null>(null)
-  const deviceName = useMemo(defaultDeviceName, [])
+  const [deviceName, setDeviceName] = useState(defaultDeviceName)
+  /** Read inside the connect effect, which must not re-run when the name changes. */
+  const nameRef = useRef(deviceName)
+  nameRef.current = deviceName
 
   const refreshMessages = useCallback(async () => {
     setMessages(await history.recent(HISTORY_WINDOW))
@@ -138,8 +140,6 @@ export function useTether(): TetherApi {
     setTransfers(({ [id]: _done, ...rest }) => rest)
   }, [])
 
-  useEffect(() => watchAccount(setAccount), [])
-
   // Load identity and any existing pairing once, on open.
   useEffect(() => {
     let cancelled = false
@@ -150,10 +150,14 @@ export function useTether(): TetherApi {
       const [paired] = await listPeers()
       if (cancelled) return
 
+      const name = await loadDeviceName(defaultDeviceName())
+      if (cancelled) return
+
       setKeys(loaded)
       setSelfId(await fingerprint(publicKey))
       setPublicKey(publicKey)
-      setInvite(encodeInvite({ publicKey, name: defaultDeviceName() }))
+      setDeviceName(name)
+      setInvite(encodeInvite({ publicKey, name }))
       setPeer(paired ?? null)
       setLastSeenAt(paired?.lastSeenAt ?? 0)
       await refreshMessages()
@@ -196,7 +200,18 @@ export function useTether(): TetherApi {
       stopSync = startSync({
         link: live,
         history,
+        deviceName: nameRef.current,
         onMessages: () => void refreshMessages(),
+        onPeerName: name => {
+          // A rename on the other device should show up here, not stay frozen at
+          // whatever it called itself when the two were first paired.
+          setPeer(current => {
+            if (!current || current.name === name) return current
+            const renamed = { ...current, name }
+            void rememberPeer(renamed)
+            return renamed
+          })
+        },
       })
 
       stopReceiving = receiveFiles(live, {
@@ -416,6 +431,25 @@ export function useTether(): TetherApi {
     [clearProgress, history, refreshMessages, selfId, setProgress],
   )
 
+  const renameDevice = useCallback(
+    async (name: string) => {
+      const trimmed = name.trim()
+      if (!trimmed || !publicKey) return
+
+      await saveDeviceName(trimmed)
+      setDeviceName(trimmed)
+      setInvite(encodeInvite({ publicKey, name: trimmed }))
+
+      // Tell the peer straight away rather than waiting for the next connection.
+      if (link.current?.state === 'connected') {
+        await link.current
+          .send('sync', encode(JSON.stringify({ type: 'hello', name: trimmed })))
+          .catch(() => {})
+      }
+    },
+    [publicKey],
+  )
+
   const unpair = useCallback(async () => {
     if (peer) await forgetPeer(peer.id)
     setPeer(null)
@@ -435,6 +469,7 @@ export function useTether(): TetherApi {
     publicKey,
     invite,
     deviceName,
+    renameDevice,
     peer,
     peerName: candidate?.peer.name ?? peer?.name ?? 'the other device',
     linkState,
@@ -443,8 +478,6 @@ export function useTether(): TetherApi {
     safetyCode: candidate?.safetyCode ?? null,
     messages,
     busy,
-    account,
-    signInAvailable,
     transfers,
     adoptOfflineLink,
     beginPairing,

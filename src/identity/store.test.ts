@@ -3,8 +3,10 @@ import {
   DB_NAME,
   forgetPeer,
   listPeers,
+  loadDeviceName,
   loadOrCreateDeviceKeys,
   rememberPeer,
+  saveDeviceName,
 } from './store'
 import { derivePairing, exportPublicKey, generateDeviceKeys } from '../crypto/pairing'
 
@@ -53,6 +55,32 @@ describe('loadOrCreateDeviceKeys', () => {
 
     expect(privateKey.extractable).toBe(false)
     await expect(crypto.subtle.exportKey('pkcs8', privateKey)).rejects.toThrow()
+  })
+})
+
+describe('device name', () => {
+  test('falls back to a guess before anything is chosen', async () => {
+    // Never empty: the other device has to call this one something.
+    expect(await loadDeviceName('Mac')).toBe('Mac')
+  })
+
+  test('remembers a chosen name across reloads', async () => {
+    await saveDeviceName("Alpha's MacBook")
+
+    expect(await loadDeviceName('Mac')).toBe("Alpha's MacBook")
+  })
+
+  test('ignores a blank name rather than leaving the device unnamed', async () => {
+    await saveDeviceName("Alpha's MacBook")
+    await saveDeviceName('   ')
+
+    expect(await loadDeviceName('Mac')).toBe("Alpha's MacBook")
+  })
+
+  test('trims what it stores', async () => {
+    await saveDeviceName('  padded  ')
+
+    expect(await loadDeviceName('Mac')).toBe('padded')
   })
 })
 

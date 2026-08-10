@@ -15,6 +15,8 @@ SHA-256 on both ends.
 ## What it does
 
 - **Chat**, with history kept on each device and reconciled when they meet again.
+- **A name you choose** for each device, which the other one picks up as soon as you
+  change it.
 - **Files**, either way, with progress and a choice of how to send them.
 - **Clipboard**, one tap each way. Pasting a screenshot into the composer sends the image.
 
@@ -70,9 +72,6 @@ These are real and permanent, not bugs to be fixed later:
 - **Same network only.** Tether targets one Wi-Fi or one hotspot. Reaching across the
   internet would need a TURN relay for the networks that block direct peer-to-peer, and
   that is deliberately out of scope.
-- **Google sign-in authenticates nothing.** With no backend to verify the token, it only
-  supplies a name and picture. Security rests on the pairing and the emoji check. Tether
-  works fully signed out, and the option is hidden entirely unless configured.
 - **Public relays are best-effort.** They can be slow, rate-limited, or blocked. QR
   pairing is always available as the fallback, and the written code as a fallback to that.
 - **macOS and iOS ask once for Local Network access.** Denying it breaks LAN discovery.
@@ -125,17 +124,21 @@ Pushing to `main` builds and publishes to GitHub Pages. The workflow typechecks 
 the unit tests first. Set `GITHUB_PAGES=true` when building by hand, so asset paths are
 prefixed with the repository name.
 
-## Optional: Google sign-in
+## Why there is no sign-in
 
-Skip this and everything still works — the option simply does not appear.
+There is no Google account, and nothing to replace it with, because nothing needs
+replacing. The ECDH keypair each device generates on first run already does everything an
+identity would: it survives reloads, never expires, proves to the other device that this
+one is really yours, and derives the keys that encrypt what you send.
 
-To enable it, create a Firebase project, turn on Google as a sign-in provider, add your
-Pages domain to the authorised domains, and copy `.env.example` to `.env` with the values
-from the project settings. These are not secrets; every Firebase web app ships them in
-its bundle.
+An identity provider cannot add to that here. Without a backend to verify an assertion
+against, no provider — Google, Apple, GitHub, a passkey — proves anything to your peer.
+You would end up registering a public key during pairing and checking signatures against
+it, which is what the keypair already does with less ceremony.
 
-The Firebase SDK is loaded on demand, so a build without it configured never pays for the
-download.
+So the one thing an account would genuinely have supplied is a label, and you can type a
+better one yourself in Settings. That name travels to the other device the moment you
+change it.
 
 ## License
 

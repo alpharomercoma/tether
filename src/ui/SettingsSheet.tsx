@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useTheme, type ThemePreference } from './theme'
 
 export interface SettingsSheetProps {
   peerName: string
@@ -20,7 +21,7 @@ export function SettingsSheet({
   const [confirming, setConfirming] = useState<'history' | 'unpair' | null>(null)
 
   return (
-    <div className="fixed inset-0 z-10 flex flex-col justify-end bg-hull-950/70 backdrop-blur-sm">
+    <div className="fixed inset-0 z-10 flex flex-col justify-end bg-scrim backdrop-blur-sm">
       <button
         type="button"
         className="flex-1"
@@ -39,6 +40,8 @@ export function SettingsSheet({
         </h2>
 
         <DeviceNameRow deviceName={deviceName} onRename={onRename} peerName={peerName} />
+
+        <AppearanceRow />
 
         <div className="mt-4 space-y-1">
           <Row
@@ -139,6 +142,47 @@ function DeviceNameRow({
       <p className="mt-2 text-xs leading-relaxed text-hull-500">
         {peerName} sees this name. Renaming tells it straight away if it is connected.
       </p>
+    </div>
+  )
+}
+
+const APPEARANCE: { value: ThemePreference; label: string }[] = [
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+  { value: 'system', label: 'System' },
+]
+
+/** Light, dark, or follow the device. Following is the default. */
+function AppearanceRow() {
+  const { preference, choose } = useTheme()
+
+  return (
+    <div className="mt-3 flex items-center justify-between gap-4 rounded-lg border border-hull-800 p-3.5">
+      <p className="text-sm text-hull-100">Appearance</p>
+
+      <div
+        role="radiogroup"
+        aria-label="Appearance"
+        className="flex shrink-0 rounded-md border border-hull-800 p-0.5"
+      >
+        {APPEARANCE.map(option => (
+          <button
+            key={option.value}
+            type="button"
+            role="radio"
+            aria-checked={preference === option.value}
+            onClick={() => choose(option.value)}
+            className={[
+              'rounded px-2.5 py-1 text-xs transition-colors',
+              preference === option.value
+                ? 'bg-hull-700 text-hull-50'
+                : 'text-hull-500 hover:text-hull-100',
+            ].join(' ')}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
     </div>
   )
 }

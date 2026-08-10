@@ -19,6 +19,7 @@ SHA-256 on both ends.
   change it.
 - **Files**, either way, with progress and a choice of how to send them.
 - **Clipboard**, one tap each way. Pasting a screenshot into the composer sends the image.
+- **Light and dark**, following your device by default and overridable in Settings.
 
 ## How it connects
 
@@ -75,6 +76,9 @@ These are real and permanent, not bugs to be fixed later:
 - **Public relays are best-effort.** They can be slow, rate-limited, or blocked. QR
   pairing is always available as the fallback, and the written code as a fallback to that.
 - **macOS and iOS ask once for Local Network access.** Denying it breaks LAN discovery.
+- **The install splash screen is always dark.** A web app manifest is a static file, so
+  its colours are fixed at build time and cannot follow your choice. Only the splash is
+  affected; the app itself switches immediately.
 - **Received files live in origin-private storage.** The browser may evict them under
   pressure; Tether says so instead of offering a download that produces nothing.
 

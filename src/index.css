@@ -6,7 +6,11 @@
   --font-sans: ui-sans-serif, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-mono: ui-monospace, 'SF Mono', 'Roboto Mono', Menlo, Consolas, monospace;
 
-  /* Instrument housing: cool and blue-shifted, never neutral black. */
+  /* Instrument housing: cool and blue-shifted, never neutral black.
+
+     Read the scale as depth rather than lightness — 950 is the housing the interface
+     sits in and 50 is what stands furthest out from it. That holds in both themes, so
+     the same class means the same thing in each and the markup never has to care. */
   --color-hull-950: #0a0c10;
   --color-hull-900: #10141c;
   --color-hull-850: #161b25;
@@ -24,10 +28,43 @@
   --color-live: #5ce8a4;
   --color-waiting: #f0b429;
   --color-down: #3d4759;
+
+  /* Sheets darken what is behind them in both themes. A pale scrim over a pale page
+     leaves the sheet edge doing all the work of saying what is on top. */
+  --color-scrim: rgb(6 8 12 / 0.72);
+}
+
+/**
+ * Light.
+ *
+ * The neutral ramp flips end for end, so every existing class keeps its meaning. The
+ * three signal colours cannot flip: the mint that reads brightly on near-black falls to
+ * about 1.4:1 on white, which is no signal at all. They get their own values here.
+ */
+:root[data-theme='light'] {
+  --color-hull-950: #f4f7fb;
+  --color-hull-900: #ffffff;
+  --color-hull-850: #e8edf4;
+  --color-hull-800: #d9e0ea;
+  --color-hull-700: #c2cbd9;
+  --color-hull-600: #6f7c8d;
+  --color-hull-500: #5f6b7c;
+  --color-hull-400: #4e5967;
+  --color-hull-300: #3c4653;
+  --color-hull-100: #1a1f27;
+  --color-hull-50: #0b0e13;
+
+  --color-live: #0f8a4d;
+  --color-waiting: #b45309;
+  --color-down: #8b98ab;
 }
 
 :root {
   color-scheme: dark;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
 }
 
 html,

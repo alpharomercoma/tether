@@ -37,7 +37,7 @@ export function SendFileSheet({ file, onSend, onCancel }: SendFileSheetProps) {
   }
 
   return (
-    <div className="fixed inset-0 z-10 flex flex-col justify-end bg-hull-950/70 backdrop-blur-sm">
+    <div className="fixed inset-0 z-10 flex flex-col justify-end bg-scrim backdrop-blur-sm">
       <button type="button" className="flex-1" aria-label="Cancel" onClick={onCancel} />
 
       <div

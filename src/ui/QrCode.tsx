@@ -17,6 +17,10 @@ const QUIET_ZONE = 2
  * Deliberately high contrast and quiet-zoned: this gets scanned across a desk, often by
  * a phone camera at an angle, and a stylish low-contrast code is a code that does not
  * scan. Colour discipline still holds — a QR is black and white, not an accent.
+ *
+ * It stays dark-on-white in both themes, because scanners cope badly with inverted
+ * codes. The border is what gives it an edge against a light page, where its own white
+ * would otherwise dissolve into the background.
  */
 export function QrCode({ value, size = 240, className }: QrCodeProps) {
   const drawing = useMemo(() => toPath(value), [value])
@@ -31,7 +35,7 @@ export function QrCode({ value, size = 240, className }: QrCodeProps) {
 
   return (
     <svg
-      className={['rounded-xl', className].join(' ')}
+      className={['rounded-xl border border-hull-800', className].join(' ')}
       width={size}
       height={size}
       viewBox={`0 0 ${drawing.extent} ${drawing.extent}`}
@@ -39,7 +43,7 @@ export function QrCode({ value, size = 240, className }: QrCodeProps) {
       // Decorative: the same string is always on screen as selectable text too.
       aria-hidden="true"
     >
-      <rect width={drawing.extent} height={drawing.extent} fill="#f2f6fb" />
+      <rect width={drawing.extent} height={drawing.extent} fill="#ffffff" />
       <path d={drawing.path} fill="#0a0c10" />
     </svg>
   )

@@ -1,0 +1,27 @@
+<svg width="512" height="512" viewBox="0 0 512 512" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#16161d" />
+      <stop offset="1" stop-color="#0b0b0f" />
+    </linearGradient>
+    <linearGradient id="cord" x1="150" y1="256" x2="362" y2="256" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#4ade80" />
+      <stop offset="1" stop-color="#22d3ee" />
+    </linearGradient>
+  </defs>
+
+  <rect width="512" height="512" fill="url(#bg)" />
+
+  <!-- The tether: a taut cord with just enough sag to read as physical. -->
+  <path
+    d="M150 226 C 200 316, 312 316, 362 226"
+    stroke="url(#cord)"
+    stroke-width="26"
+    stroke-linecap="round"
+    fill="none"
+  />
+
+  <!-- Two endpoints: one device sending, one receiving. -->
+  <circle cx="150" cy="226" r="46" fill="#4ade80" />
+  <circle cx="362" cy="226" r="46" fill="#0b0b0f" stroke="#22d3ee" stroke-width="26" />
+</svg>
